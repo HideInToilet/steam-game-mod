@@ -1,0 +1,37 @@
+Mods: {
+	NearbyChestCrafting: {
+		Configs: {
+			NearbyChestCraftingConfig: {
+				DisplayName: Nearby Chest Crafting
+
+				Enabled: {
+					Label: Enabled
+					Tooltip: Include materials in nearby unlocked world chests when crafting. In multiplayer, the server validates and synchronizes consumption.
+				}
+
+				RangeInTiles: {
+					Label: Search range (tiles)
+					Tooltip: The circular distance around the player used to find chests. The default is 36 tiles.
+				}
+			}
+
+			Messages.MaterialChanged: Nearby chest materials changed before the server could confirm crafting. The chest list has been refreshed.
+		}
+	}
+}
+
+Configs: {
+	NearbyChestCraftingConfig: {
+		DisplayName: Nearby Chest Crafting Config
+
+		Enabled: {
+			Label: Enabled
+			Tooltip: ""
+		}
+
+		RangeInTiles: {
+			Label: Range In Tiles
+			Tooltip: ""
+		}
+	}
+}

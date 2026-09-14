@@ -1,0 +1,37 @@
+Mods: {
+	NearbyChestCrafting: {
+		Configs: {
+			NearbyChestCraftingConfig: {
+				DisplayName: 附近箱子制作
+
+				Enabled: {
+					Label: 启用功能
+					Tooltip: 制作时计入附近未上锁的世界箱子中的材料。联机时由服务器验证并同步消耗。
+				}
+
+				RangeInTiles: {
+					Label: 搜索距离（格）
+					Tooltip: 以玩家为中心搜索箱子的圆形范围，默认 36 格。
+				}
+			}
+
+			Messages.MaterialChanged: 服务器确认制作前，附近箱子的材料发生了变化；箱子材料列表已刷新。
+		}
+	}
+}
+
+Configs: {
+	NearbyChestCraftingConfig: {
+		// DisplayName: Nearby Chest Crafting Config
+
+		Enabled: {
+			// Label: Enabled
+			// Tooltip: ""
+		}
+
+		RangeInTiles: {
+			// Label: Range In Tiles
+			// Tooltip: ""
+		}
+	}
+}

@@ -1,0 +1,24 @@
+# Steam Game Mods
+
+Steam 游戏模组源码集合，每个模组使用独立文件夹。
+
+## Nearby Chest Crafting / 附近箱子制作
+
+- 源码：[NearbyChestCrafting](NearbyChestCrafting/)
+- 版本：1.1.1
+- 平台：Terraria / tModLoader 1.4.4
+- [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)
+
+在附近未上锁的世界箱子中直接取用材料制作物品。默认搜索范围为 36 格，可配置为 8～100 格，支持单人和多人游戏。
+
+### 构建与发布
+
+1. 将 `NearbyChestCrafting` 文件夹复制到 tModLoader 的 `ModSources` 目录。Windows 默认目录为 `%USERPROFILE%\Documents\My Games\Terraria\tModLoader\ModSources`。
+2. 启动 tModLoader，进入创意工坊中的模组源码页面，选择该模组并点击“构建并重新加载”。
+3. 验证游戏中的模组功能后，点击“发布”，检查预览图和更新说明，使用“更新现有模组”更新 Workshop 条目 `3792716757`。
+
+每次发布更新前递增 `NearbyChestCrafting/build.txt` 中的版本号，并更新 `changelog.txt`。游戏内图标 `icon.png` 为 80×80，Workshop 预览图 `icon_workshop.png` 为 512×512。
+
+### 源码同步
+
+在游戏的 `ModSources` 中修改源码后，将该模组文件夹同步至此仓库，再提交和推送。GitHub 源码同步与 Steam Workshop 发布是两个独立步骤。

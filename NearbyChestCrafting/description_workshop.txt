@@ -1,0 +1,29 @@
+[h1]Nearby Chest Crafting / 附近箱子制作[/h1]
+
+Craft items directly with materials stored in nearby unlocked world chests. Open your inventory near your storage area and use the crafting menu normally—the required materials are taken from the appropriate chests automatically.
+
+[h2]Features[/h2]
+[list]
+[*]Reads materials from nearby unlocked world chests
+[*]Default circular search range of 36 tiles, configurable from 8 to 100
+[*]Automatically refreshes recipes when nearby chest contents or distance changes
+[*]Works with vanilla and modded crafting materials
+[*]Supports single-player and multiplayer
+[*]In multiplayer, the server validates player distance, chest state, item type, and quantity before synchronizing consumption
+[/list]
+
+[h2]Multiplayer[/h2]
+The host/server and joining players should enable the same mod version. tModLoader can synchronize required server mods when players join. Search range and the enabled setting are controlled by the host/server configuration.
+
+[h2]中文说明[/h2]
+在储物区附近打开背包，即可直接使用附近未上锁世界箱子中的材料进行制作，所需材料会自动从相应箱子扣除。
+
+[list]
+[*]默认搜索玩家周围 36 格，可在模组配置中调整为 8～100 格
+[*]箱子内容或玩家距离变化时自动刷新配方
+[*]支持原版及其他模组的制作材料
+[*]支持单人游戏与多人联机
+[*]联机时由服务器验证距离、箱子状态、物品类型和数量，并同步材料消耗
+[/list]
+
+联机时，房主和加入者应启用相同版本。搜索范围和功能开关由房主或服务器配置控制。

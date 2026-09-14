@@ -1,0 +1,3 @@
+Craft directly with materials stored in nearby unlocked world chests. Supports single-player and multiplayer, with server-validated chest consumption and automatic recipe refresh.
+
+直接使用附近未上锁世界箱子中的材料制作物品。支持单人和多人联机，由服务器验证箱子材料消耗，并自动刷新可用配方。
