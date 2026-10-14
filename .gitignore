@@ -6,3 +6,4 @@
 *.tmod
 .DS_Store
 Thumbs.db
+.test-output/

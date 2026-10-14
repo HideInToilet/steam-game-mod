@@ -2,6 +2,16 @@
 
 Steam 游戏模组源码集合，每个模组使用独立文件夹。
 
+## Smart Sort Storage / 智能分类仓储
+
+- 源码与使用说明：[SmartSortStorage](SmartSortStorage/)
+- 版本：0.1.0（测试版）
+- 平台：Terraria 1.4.4.9 / tModLoader v2026.08.3.0
+
+分类箱按所选类别接收物品并自动显示类别名称，默认120格。随身中转箱可将物品送入当前世界中这个角色的分类箱，并显示该物品的已有总量。支持14种分类、中英文界面及服务器处理的存取流程。
+
+自动化验证入口：[Test-SmartSortStorage.ps1](scripts/Test-SmartSortStorage.ps1)。测试在独立存档目录中运行。
+
 ## Nearby Chest Crafting / 附近箱子制作
 
 - 源码：[NearbyChestCrafting](NearbyChestCrafting/)

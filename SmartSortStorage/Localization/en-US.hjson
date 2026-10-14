@@ -1,0 +1,104 @@
+Mods: {
+	SmartSortStorage: {
+		Categories: {
+			Tools: Tools
+			Weapons: Weapons
+			Armor: Armor & vanity
+			Accessories: Accessories
+			Ammo: Ammunition
+			Food: Food
+			Potions: Potions
+			OresBars: Ores & bars
+			Blocks: Blocks & walls
+			Furniture: Furniture
+			Fishing: Rods & bait
+			Materials: Materials
+			Coins: Coins
+			Misc: Miscellaneous
+		}
+
+		Items: {
+			SortingChestItem: {
+				DisplayName: Sorting Chest
+				Tooltip:
+					'''
+					Right-click in your inventory to choose a category, then place
+					Accepts only its category; 120 slots by default
+					Empty the chest before changing its category or mining it
+					'''
+			}
+
+			TransferChestItem: {
+				DisplayName: Portable Transfer Chest
+				Tooltip:
+					'''
+					Right-click in your inventory, or use while held
+					Sends deposited items to your sorting chests in this world
+					Shows how many of that item you already have stored
+					'''
+			}
+		}
+
+		Tiles.SortingChestTile.MapEntry: Sorting Chest
+
+		Configs: {
+			StorageConfig: {
+				DisplayName: Smart Sort Storage
+
+				TripleCapacity: {
+					Label: Triple chest capacity
+					Tooltip:
+						'''
+						Enabled: 120 slots. Disabled: 40 slots.
+						Items beyond slot 40 remain available for withdrawal when disabled.
+						'''
+				}
+			}
+		}
+
+		UI: {
+			SortingChest: Sorting Chest
+			TransferChest: Portable Transfer Chest
+			ChooseCategory: Choose a chest category
+			ChestTitle: "{0} · Sorting Chest"
+			Selected: Placement category: {0}
+			ChooseHint: Your next sorting chests use this category and name.
+			ItemCategory: Category: {0}
+			StockCount: In storage: {0:N0}
+			MatchingChests: Matching chests: {0}
+			TransferHint: Pick up an item and click Deposit, or Shift-click an inventory item.
+			SelectHint: Pick up an item to check your stock.
+			Deposit: Deposit
+			TransferHelp1: Connects to this character's sorting chests across the current world.
+			TransferHelp2: Items return to you if no matching chest or enough space is available.
+			CloseHint: Close inventory or click × to close
+			Loading: Loading…
+			Capacity: Used: {0} / Deposit capacity: {1}
+			ChangeCategory: Change category
+			ChestHelp1: Hold an item
+			ChestHelp2: Click a slot to store
+			ChestHelp3: Empty hand: take
+			OverflowHint: Orange slots allow withdrawal only. Enable expansion to fill them again.
+			ShiftHint: Shift-click to store quickly. Favorited items are skipped.
+			CollectReturn: Collect held items
+			Pending: Confirming transfer…
+			PendingWorld: A transfer is pending in another world. Return there to complete it.
+			Deposited: Stored {0} items.
+			Partial: Stored {0} items. The remainder has been returned.
+			Full: Matching storage is full. Your items have been returned.
+			NoChest: No matching sorting chest. Your items have been returned.
+			WrongCategory: This chest rejects that category. Your items have been returned.
+			NeedTransfer: Keep a Portable Transfer Chest in your inventory.
+			OutOfRange: Move closer to the sorting chest.
+			NotOwner: This sorting chest belongs to another character.
+			EmptyFirst: Empty the chest before changing its category.
+			Changed: The contents changed. Refresh and try again.
+			Withdrawn: Withdrew {0} items.
+			Unavailable: Transfer unavailable. Deposited items have been returned.
+			Configured: Chest category and name updated.
+			WrongWorld: World information is not ready. Reopen the interface.
+			Stale: This request is outdated. Reopen the interface.
+			Claim: Claim this empty chest
+		}
+	}
+}

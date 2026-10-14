@@ -1,0 +1,104 @@
+Mods: {
+	SmartSortStorage: {
+		Categories: {
+			Tools: 工具
+			Weapons: 武器
+			Armor: 盔甲与时装
+			Accessories: 饰品
+			Ammo: 弹药
+			Food: 食物
+			Potions: 药水
+			OresBars: 矿石与金属锭
+			Blocks: 方块与墙壁
+			Furniture: 家具与放置物
+			Fishing: 钓竿与鱼饵
+			Materials: 制作材料
+			Coins: 钱币
+			Misc: 杂物
+		}
+
+		Items: {
+			SortingChestItem: {
+				DisplayName: 分类箱
+				Tooltip:
+					'''
+					在背包中右键选择分类，再放置箱子
+					只接收所选类别的物品；默认120格
+					空箱可重新选择分类，有物品时无法挖走
+					'''
+			}
+
+			TransferChestItem: {
+				DisplayName: 随身中转箱
+				Tooltip:
+					'''
+					放在背包中右键打开，或拿在手上使用
+					投放物品即可送至当前世界中自己的分类箱
+					显示投放物品的已有总库存
+					'''
+			}
+		}
+
+		Tiles.SortingChestTile.MapEntry: 分类箱
+
+		Configs: {
+			StorageConfig: {
+				DisplayName: 智能分类仓储
+
+				TripleCapacity: {
+					Label: 三倍箱子容量
+					Tooltip:
+						'''
+						开启：120格；关闭：40格。
+						关闭后，额外格子的已有物品仍可取出，新物品只存入前40格。
+						'''
+				}
+			}
+		}
+
+		UI: {
+			SortingChest: 分类箱
+			TransferChest: 随身中转箱
+			ChooseCategory: 选择箱子分类
+			ChestTitle: "{0} · 分类箱"
+			Selected: 当前放置分类：{0}
+			ChooseHint: 选择后，接下来放置的分类箱会自动使用该名称和规则。
+			ItemCategory: 归入：{0}
+			StockCount: 已有库存：{0:N0} 个
+			MatchingChests: 对应分类箱：{0} 个
+			TransferHint: 拿起物品，点击投放格；也可 Shift 点击背包物品。
+			SelectHint: 拿起一种物品，查看家中库存。
+			Deposit: 投放
+			TransferHelp1: 中转范围覆盖当前世界，只连接这个角色放置的分类箱。
+			TransferHelp2: 没有对应箱子或空间不足时，剩余物品会退回。
+			CloseHint: 关闭背包或点击 × 关闭界面
+			Loading: 正在读取…
+			Capacity: 已用 {0} 格 / 可存入 {1} 格
+			ChangeCategory: 更改分类
+			ChestHelp1: 拿起物品后
+			ChestHelp2: 点击格子存入
+			ChestHelp3: 空手点击取出
+			OverflowHint: 橙色标记格仅可取出；重新开启扩容即可继续使用。
+			ShiftHint: Shift 点击背包物品可快速存入；收藏物品不会被快捷转移。
+			CollectReturn: 领取暂存物品
+			Pending: 正在确认存取，请稍候…
+			PendingWorld: 有待确认的存取；请返回发起操作的世界。
+			Deposited: 已存入 {0} 个。
+			Partial: 已存入 {0} 个，剩余部分已退回。
+			Full: 对应箱子空间不足，物品已退回。
+			NoChest: 还没有对应分类箱，物品已退回。
+			WrongCategory: 这个箱子不接收此类物品，物品已退回。
+			NeedTransfer: 请将随身中转箱放在背包里。
+			OutOfRange: 请靠近分类箱后操作。
+			NotOwner: 这个分类箱属于其他角色。
+			EmptyFirst: 请先取出全部物品，再更改分类。
+			Changed: 箱内物品已变化，请刷新后重试。
+			Withdrawn: 已取出 {0} 个。
+			Unavailable: 当前无法操作，投放物品已退回。
+			Configured: 分类和箱子名称已更新。
+			WrongWorld: 世界信息尚未就绪，请重新打开界面。
+			Stale: 该操作记录已过期，请重新打开界面。
+			Claim: 认领并设置这个空箱
+		}
+	}
+}

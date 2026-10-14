@@ -1,0 +1,5 @@
+displayName = Smart Sort Storage Verification
+author = liylei
+version = 0.1.0
+modReferences = SmartSortStorage
+side = Server
