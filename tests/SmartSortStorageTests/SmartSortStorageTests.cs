@@ -2,12 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using SmartSortStorage.Common;
 using SmartSortStorage.Content;
+using SmartSortStorage.UI;
 
 namespace SmartSortStorageTests;
 
@@ -47,6 +51,7 @@ public sealed class Verification : ModSystem
     public override void PostSetupContent()
     {
         try {
+            VerifyInterfaceCoordinates();
             Check("Copper pickaxe is a tool", Categories.Classify(new Item(ItemID.CopperPickaxe)) == StorageCategory.Tools);
             Check("Iron sword is a weapon", Categories.Classify(new Item(ItemID.IronBroadsword)) == StorageCategory.Weapons);
             Check("Wood arrows are ammunition", Categories.Classify(new Item(ItemID.WoodenArrow)) == StorageCategory.Ammo);
@@ -212,6 +217,62 @@ public sealed class Verification : ModSystem
             File.WriteAllLines(Path.Combine(Program.SavePath, "verification.txt"), log);
             Console.WriteLine("SMART_SORT_TESTS_FAIL " + exception);
             Environment.Exit(1);
+        }
+    }
+
+    private void VerifyInterfaceCoordinates()
+    {
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var boundsMethod = typeof(StorageUI).GetMethod("Bounds", flags);
+        var clickMethod = typeof(StorageUI).GetMethod("Click", flags);
+        var cacheInputMethod = typeof(PlayerInput).GetMethod("CacheOriginalInput", flags);
+        var scaleField = typeof(Main).GetField("_uiScaleUsed", flags);
+        float previousScale = Main.UIScale;
+        int previousWidth = Main.screenWidth, previousHeight = Main.screenHeight;
+        int previousMouseX = Main.mouseX, previousMouseY = Main.mouseY;
+        bool previousLeft = Main.mouseLeft, previousRelease = Main.mouseLeftRelease;
+        try {
+            foreach (float scale in new[] { 1f, 1.1f, 1.25f, 1.5f, 2f }) {
+                // Headless tests set the effective scale directly; the public setter requires graphics.
+                scaleField.SetValue(null, scale);
+                Main.screenWidth = 1920;
+                Main.screenHeight = 1080;
+                PlayerInput.CacheOriginalScreenDimensions();
+                PlayerInput.SetZoom_UI();
+                var panel = (Rectangle)boundsMethod.Invoke(null, null);
+                var expected = scale <= 1.5f ? new Rectangle(590, 90, 680, 380) : new Rectangle(140, 150, 680, 380);
+                Check($"Panel layout uses the UI viewport at {scale:P0}", panel == expected);
+
+                bool Hit(Rectangle target, Point physicalPoint) {
+                    Main.mouseX = physicalPoint.X;
+                    Main.mouseY = physicalPoint.Y;
+                    cacheInputMethod.Invoke(null, null);
+                    // This is the engine conversion used by UpdateUI and InterfaceScaleType.UI layers.
+                    PlayerInput.SetZoom_UI();
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    return (bool)clickMethod.Invoke(null, new object[] { target });
+                }
+                bool Aligned(Rectangle target) {
+                    Point center = Vector2.Transform(target.Center.ToVector2(), Matrix.CreateScale(scale)).ToPoint();
+                    Point outside = Vector2.Transform(new Vector2(target.Right + 8, target.Center.Y), Matrix.CreateScale(scale)).ToPoint();
+                    return Hit(target, center) && !Hit(target, outside);
+                }
+                bool slotsAligned = Enumerable.Range(0, 40).All(i => Aligned(new Rectangle(panel.X + 16 + i % 10 * 48, panel.Y + 88 + i / 10 * 49, 44, 44)));
+                Check($"All chest slots follow the visible cursor at {scale:P0}", slotsAligned);
+                bool pagesAligned = Enumerable.Range(0, 3).All(p => Aligned(new Rectangle(panel.X + 277 + p * 68, panel.Y + 43, 60, 29)));
+                Check($"All page buttons follow the visible cursor at {scale:P0}", pagesAligned);
+            }
+        }
+        finally {
+            scaleField.SetValue(null, previousScale);
+            Main.screenWidth = previousWidth;
+            Main.screenHeight = previousHeight;
+            Main.mouseX = previousMouseX;
+            Main.mouseY = previousMouseY;
+            PlayerInput.CacheOriginalScreenDimensions();
+            cacheInputMethod.Invoke(null, null);
+            Main.mouseLeft = previousLeft;
+            Main.mouseLeftRelease = previousRelease;
         }
     }
 }

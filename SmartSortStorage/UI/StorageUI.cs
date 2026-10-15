@@ -123,13 +123,14 @@ public sealed class StorageUI : ModSystem
 
     private static Rectangle Bounds()
     {
-        int width = (int)(Main.screenWidth / Main.UIScale);
-        int height = (int)(Main.screenHeight / Main.UIScale);
+        // UpdateUI and InterfaceScaleType.UI drawing already use the engine's UI coordinates.
+        int width = Main.screenWidth;
+        int height = Main.screenHeight;
         int x = width >= 1280 ? 590 : Math.Max(8, (width - 680) / 2);
         int y = width >= 1280 ? 90 : Math.Max(8, Math.Min(282, height - 390));
         return new Rectangle(x, y, 680, 380);
     }
-    private static Point Mouse => (Main.MouseScreen / Main.UIScale).ToPoint();
+    private static Point Mouse => Main.MouseScreen.ToPoint();
     private static bool Click(Rectangle box) => box.Contains(Mouse) && Main.mouseLeft && Main.mouseLeftRelease;
     private static void UsedClick() => Main.mouseLeftRelease = false;
 
