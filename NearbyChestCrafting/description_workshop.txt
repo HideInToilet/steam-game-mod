@@ -27,3 +27,11 @@ The host/server and joining players should enable the same mod version. tModLoad
 [/list]
 
 联机时，房主和加入者应启用相同版本。搜索范围和功能开关由房主或服务器配置控制。
+
+[h2]Recommended companion / 推荐搭配[/h2]
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443]Smart Sort Storage / 智能分类仓储[/url]
+Add category-restricted chests with 120 slots, automatic category names, and a Portable Transfer Chest that sends items to your matching chests at home.
+With Nearby Chest Crafting 1.1.2+ and Smart Sort Storage 0.1.4+, all three pages of your nearby sorting chests supply crafting materials. The configured crafting range applies, and only sorting chests owned by your character are used. Both mods also work on their own.
+
+提供默认120格的分类箱、自动分类命名，以及可将物品送回家中对应分类箱的随身中转箱。
+同时启用附近箱子制作 1.1.2+ 和智能分类仓储 0.1.4+，附近自己的分类箱也会提供制作材料，三页全部生效，沿用本模组设置的制作范围。两个模组也可各自独立使用。
