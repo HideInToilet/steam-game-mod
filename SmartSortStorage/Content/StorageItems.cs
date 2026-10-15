@@ -10,7 +10,7 @@ namespace SmartSortStorage.Content;
 public sealed class SortingChestItem : ModItem
 {
     private bool selectingCategory;
-    public override string Texture => "Terraria/Images/Item_" + ItemID.Chest;
+    public override string Texture => "SmartSortStorage/Content/SortingChestItem";
     public override void SetDefaults()
     {
         Item.DefaultToPlaceableTile(ModContent.TileType<SortingChestTile>());
@@ -39,7 +39,7 @@ public sealed class SortingChestItem : ModItem
 
 public sealed class TransferChestItem : ModItem
 {
-    public override string Texture => "Terraria/Images/Item_" + ItemID.Safe;
+    public override string Texture => "SmartSortStorage/Content/TransferChestItem";
     public override void SetDefaults()
     {
         Item.width = 28;

@@ -13,7 +13,6 @@ namespace SmartSortStorage.Content;
 
 public sealed class SortingChestTile : ModTile
 {
-    public override string Texture => "Terraria/Images/Tiles_" + TileID.Containers;
     public override void SetStaticDefaults()
     {
         Main.tileFrameImportant[Type] = true;
@@ -56,7 +55,7 @@ public sealed class SortingChestTile : ModTile
     {
         if (!TileObjectData.IsTopLeft(i, j) || !TileEntity.TryGet(i, j, out SortingChestEntity chest)) return;
         Vector2 offset = Main.drawToScreen ? Vector2.Zero : new Vector2(Main.offScreenRange);
-        Vector2 point = new Vector2(i * 16 + 10, j * 16 + 6) - Main.screenPosition + offset;
-        spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle((int)point.X, (int)point.Y, 12, 4), Categories.Color(chest.Category));
+        Vector2 point = new Vector2(i * 16 + 14, j * 16 + 20) - Main.screenPosition + offset;
+        spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle((int)point.X, (int)point.Y, 4, 3), Categories.Color(chest.Category));
     }
 }
