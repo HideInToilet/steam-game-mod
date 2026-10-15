@@ -2,6 +2,8 @@
 
 版本 0.1.3 · tModLoader v2026.08.3.0 / Terraria 1.4.4.9
 
+[Steam Workshop / 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443) · English / 简体中文
+
 ## 使用
 
 1. 在工作台用 **20个木材 + 2个铁锭或铅锭** 制作「分类箱」。

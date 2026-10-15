@@ -22,8 +22,8 @@ Mods: {
 				DisplayName: Sorting Chest
 				Tooltip:
 					'''
-					Right-click in your inventory to choose a category, then place
-					Accepts only its category; 120 slots by default
+					Right-click this item in your inventory to choose a category before placing it
+					Stores items from the selected category; 120 slots by default
 					Empty the chest before changing its category or mining it
 					'''
 			}
@@ -81,7 +81,7 @@ Mods: {
 			ItemCategory: Category: {0}
 			StockCount: In storage: {0:N0}
 			MatchingChests: Matching chests: {0}
-			TransferHint: Pick up an item and click Deposit, or Shift-click an inventory item.
+			TransferHint: Pick up an item and click the transfer slot, or Shift-click an inventory item.
 			SelectHint: Pick up an item to check your stock.
 			Deposit: Deposit
 			TransferHelp1: Connects to this character's sorting chests across the current world.
