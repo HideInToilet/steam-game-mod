@@ -57,6 +57,21 @@ Mods: {
 		}
 
 		UI: {
+			LootAll: 全部取出
+			DepositAll: 全部存入
+			QuickStack: 快速堆叠
+			Restock: 补充物品
+			SortItems: 排序物品
+			Cancel: 停止
+			Working: 正在整理…
+			Sorted: 已排序
+			NoMatchingStack: 箱内没有可匹配的物品。
+			LootAllHint: 将箱内所有页面的物品取到背包，空间不足时保留在箱内。
+			DepositAllHint: 存入符合分类的背包物品，跳过快捷栏和收藏物品。
+			QuickStackHint: 将未收藏的物品存入箱内已有的物品种类。
+			RestockHint: 从箱子补满背包已有的物品堆叠。
+			SortItemsHint: 合并堆叠并按物品种类整理所有可用格子。
+			ChangeCategoryHint: 清空箱子后可以更改分类。
 			SortingChest: 分类箱
 			TransferChest: 随身中转箱
 			ChooseCategory: 选择箱子分类
@@ -73,7 +88,7 @@ Mods: {
 			TransferHelp2: 没有对应箱子或空间不足时，剩余物品会退回。
 			CloseHint: 关闭背包或点击 × 关闭界面
 			Loading: 正在读取…
-			Capacity: 已用 {0} 格 / 可存入 {1} 格
+			Capacity: "{0} / {1} 格"
 			ChangeCategory: 更改分类
 			ChestHelp1: 拿起物品后
 			ChestHelp2: 点击格子存入

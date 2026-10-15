@@ -57,6 +57,21 @@ Mods: {
 		}
 
 		UI: {
+			LootAll: Loot All
+			DepositAll: Deposit All
+			QuickStack: Quick Stack
+			Restock: Restock
+			SortItems: Sort Items
+			Cancel: Stop
+			Working: Organizing…
+			Sorted: Sorted
+			NoMatchingStack: No matching item in this chest.
+			LootAllHint: Move items from every page into your inventory, leaving anything that cannot fit.
+			DepositAllHint: Store matching inventory items. Skips the hotbar and favorites.
+			QuickStackHint: Store unfavorited items of types already present in this chest.
+			RestockHint: Fill existing inventory stacks from this chest.
+			SortItemsHint: Merge stacks and organize all usable slots by item type.
+			ChangeCategoryHint: Empty the chest to change its category.
 			SortingChest: Sorting Chest
 			TransferChest: Portable Transfer Chest
 			ChooseCategory: Choose a chest category
@@ -73,7 +88,7 @@ Mods: {
 			TransferHelp2: Items return to you if no matching chest or enough space is available.
 			CloseHint: Close inventory or click × to close
 			Loading: Loading…
-			Capacity: Used: {0} / Deposit capacity: {1}
+			Capacity: "{0} / {1} slots"
 			ChangeCategory: Change category
 			ChestHelp1: Hold an item
 			ChestHelp2: Click a slot to store

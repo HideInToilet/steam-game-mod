@@ -58,13 +58,13 @@ public sealed class StoragePlayer : ModPlayer
         if (StorageUI.Visible && Player.dead) StorageUI.Close();
     }
 
-    public bool BeginDeposit(ref Item source, bool remote)
+    public bool BeginDeposit(ref Item source, bool remote, bool toInventory = false, bool existingOnly = false)
     {
         if (Pending != null || source.IsAir || Returns.Count > 0) return false;
         var request = new TransferRequest {
             Sequence = NextSequence++, World = StorageWorld.WorldKey,
             Kind = remote ? TransferKind.RemoteDeposit : TransferKind.ChestDeposit,
-            Position = StorageUI.Position, Item = source.Clone()
+            Position = StorageUI.Position, Item = source.Clone(), ToInventory = toInventory, ExistingOnly = existingOnly
         };
         StorageUI.SelectItem(source);
         source = new Item();
@@ -75,10 +75,18 @@ public sealed class StoragePlayer : ModPlayer
         return true;
     }
 
-    public void BeginWithdraw(int slot, int revision)
+    public void BeginWithdraw(int slot, int revision, int amount = 0, bool toInventory = false, bool existingOnly = false)
     {
         if (Pending != null || Returns.Count > 0) return;
-        Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Withdraw, Position = StorageUI.Position, Slot = slot, Revision = revision };
+        Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Withdraw, Position = StorageUI.Position, Slot = slot, Revision = revision, Amount = amount, ToInventory = toInventory, ExistingOnly = existingOnly };
+        retryTimer = 180;
+        StorageNetwork.SendTransfer(Pending);
+    }
+
+    public void BeginSort(int revision)
+    {
+        if (Pending != null || Returns.Count > 0) return;
+        Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Sort, Position = StorageUI.Position, Revision = revision };
         retryTimer = 180;
         StorageNetwork.SendTransfer(Pending);
     }
@@ -86,10 +94,16 @@ public sealed class StoragePlayer : ModPlayer
     public void Complete(TransferReceipt receipt)
     {
         if (Pending == null || receipt.Sequence != Pending.Sequence || Pending.World != StorageWorld.WorldKey) return;
-        if (!receipt.Returned.IsAir) Returns.Add(receipt.Returned.Clone());
+        bool toInventory = Pending.ToInventory;
+        if (!receipt.Returned.IsAir) {
+            Item returned = receipt.Returned.Clone();
+            if (toInventory) returned = StorageActions.IntoInventory(Player, returned, Pending.Kind == TransferKind.Withdraw && Pending.ExistingOnly);
+            if (!returned.IsAir) Returns.Add(returned);
+        }
         Pending = null;
-        StorageUI.Status = Categories.Text(receipt.Status, receipt.Moved);
-        CollectReturn();
+        StorageUI.OperationFinished(receipt);
+        if (!toInventory) CollectReturn();
+        Recipe.FindRecipes();
         StorageUI.Refresh();
     }
 
@@ -111,7 +125,7 @@ public sealed class StoragePlayer : ModPlayer
     {
         if (!StorageUI.AcceptsDeposits || inventory != Player.inventory || slot < 0 || slot >= 50) return false;
         if (inventory[slot].favorited || inventory[slot].type == ModContent.ItemType<TransferChestItem>()) return true;
-        BeginDeposit(ref inventory[slot], StorageUI.IsTransfer);
+        BeginDeposit(ref inventory[slot], StorageUI.IsTransfer, true);
         return true;
     }
 }

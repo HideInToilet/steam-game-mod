@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using Terraria.DataStructures;
+using Terraria.Audio;
 using SmartSortStorage.Common;
 using SmartSortStorage.Content;
 
@@ -21,11 +23,15 @@ public sealed class StorageUI : ModSystem
     private static bool selectingPlacedChest;
     public static bool Visible => mode != Mode.Closed;
     public static bool IsTransfer => mode == Mode.Transfer;
-    public static bool AcceptsDeposits => mode == Mode.Transfer || (mode == Mode.Chest && viewReady);
+    public static bool AcceptsDeposits => bulkAction == ChestAction.None && (mode == Mode.Transfer || (mode == Mode.Chest && viewReady));
     public static Point16 Position;
-    public static string Status = "";
+    private static string status = "";
+    private static int statusTimer;
+    public static string Status { get => status; set { status = value; statusTimer = 240; } }
+    private static ChestAction bulkAction;
+    private static int bulkSlot;
     private static int page, viewToken, revision, capacity = 120, refreshTimer;
-    private static bool viewReady;
+    private static bool viewReady, hasView;
     private static StorageCategory category;
     private static Item[] items = EmptyItems(), incoming;
     private static int incomingToken, incomingRevision, incomingCapacity;
@@ -34,8 +40,7 @@ public sealed class StorageUI : ModSystem
     private static long stock;
     private static int matchingChests;
     private static bool stockReady;
-    private static readonly Color Background = new(21, 31, 47, 245);
-    private static readonly Color Accent = new(103, 222, 194);
+    private static readonly Color Accent = new(255, 240, 180);
 
     private static Item[] EmptyItems() => Enumerable.Range(0, 120).Select(_ => new Item()).ToArray();
     private static StoragePlayer State => Main.LocalPlayer.GetModPlayer<StoragePlayer>();
@@ -43,15 +48,18 @@ public sealed class StorageUI : ModSystem
     public static void Close()
     {
         mode = Mode.Closed;
+        bulkAction = ChestAction.None;
         viewToken++;
         incoming = null;
         viewReady = false;
+        hasView = false;
         selected = new Item();
         items = EmptyItems();
     }
     private static void Open(Mode value)
     {
         mode = value;
+        bulkAction = ChestAction.None;
         Main.playerInventory = true;
         if (Main.LocalPlayer.chest >= 0 && Main.netMode == NetmodeID.MultiplayerClient)
             NetMessage.SendData(MessageID.SyncPlayerChest, number: Main.myPlayer, number2: -1);
@@ -73,6 +81,7 @@ public sealed class StorageUI : ModSystem
         Position = position;
         Open(Mode.Chest);
         viewReady = false;
+        hasView = false;
         items = EmptyItems();
         StorageNetwork.View(Position, ++viewToken);
     }
@@ -97,13 +106,13 @@ public sealed class StorageUI : ModSystem
     }
     public static void Refresh()
     {
-        if (mode == Mode.Chest) StorageNetwork.View(Position, ++viewToken);
+        if (mode == Mode.Chest) { viewReady = false; StorageNetwork.View(Position, ++viewToken); }
         if (!selected.IsAir) StorageNetwork.Stock(selected.type);
     }
     public static void SetView(int token, StorageCategory value, int version, int limit, Item[] contents)
     {
         if (token != viewToken || mode != Mode.Chest) return;
-        category = value; revision = version; capacity = limit; items = contents; viewReady = true;
+        category = value; revision = version; capacity = limit; items = contents; viewReady = hasView = true;
     }
     public static void BeginView(int token, StorageCategory value, int version, int limit)
     {
@@ -124,12 +133,13 @@ public sealed class StorageUI : ModSystem
     private static Rectangle Bounds()
     {
         // UpdateUI and InterfaceScaleType.UI drawing already use the engine's UI coordinates.
-        int width = Main.screenWidth;
-        int height = Main.screenHeight;
-        int x = width >= 1280 ? 590 : Math.Max(8, (width - 680) / 2);
-        int y = width >= 1280 ? 90 : Math.Max(8, Math.Min(282, height - 390));
-        return new Rectangle(x, y, 680, 380);
+        int height = mode == Mode.Transfer ? 180 : 272;
+        int x = Main.screenWidth >= 740 ? 73 : 8;
+        int y = Math.Max(260, (Main.instance?.invBottom ?? 252) + 8);
+        return new Rectangle(x, Math.Max(8, Math.Min(y, Main.screenHeight - height - 8)), 650, height);
     }
+    private static Rectangle SlotBounds(Rectangle panel, int slot) => new(panel.X + slot % 10 * 46, panel.Y + 32 + slot / 10 * 46, 44, 44);
+    private static Rectangle PageBounds(Rectangle panel, int pageIndex) => new(panel.X + pageIndex * 44, panel.Y + 222, 36, 24);
     private static Point Mouse => Main.MouseScreen.ToPoint();
     private static bool Click(Rectangle box) => box.Contains(Mouse) && Main.mouseLeft && Main.mouseLeftRelease;
     private static void UsedClick() => Main.mouseLeftRelease = false;
@@ -142,7 +152,49 @@ public sealed class StorageUI : ModSystem
         if (mode == Mode.Transfer && !Main.LocalPlayer.HasItem(ModContent.ItemType<TransferChestItem>())) { Close(); return; }
         if (Bounds().Contains(Mouse)) Main.LocalPlayer.mouseInterface = true;
         if (!Main.mouseItem.IsAir && mode != Mode.Select) SelectItem(Main.mouseItem);
-        if (refreshTimer-- <= 0) { refreshTimer = 60; Refresh(); }
+        if (statusTimer > 0 && --statusTimer == 0) status = "";
+        PumpAction();
+        if (refreshTimer-- <= 0 && State.Pending == null && bulkAction == ChestAction.None) { refreshTimer = 120; Refresh(); }
+    }
+
+    public static void OperationFinished(TransferReceipt receipt)
+    {
+        if (receipt.Status is "Changed" or "OutOfRange" or "NotOwner" or "Unavailable" or "WrongWorld" or "Stale") bulkAction = ChestAction.None;
+        Status = Categories.Text(receipt.Status, receipt.Moved);
+    }
+
+    private static void StartAction(ChestAction action)
+    {
+        if (!viewReady || State.Pending != null || State.Returns.Count > 0 || !Main.mouseItem.IsAir) return;
+        bulkAction = action;
+        bulkSlot = action == ChestAction.DepositAll ? 10 : 0;
+        Status = "";
+    }
+
+    private static void PumpAction()
+    {
+        if (bulkAction == ChestAction.None || mode != Mode.Chest || !viewReady || State.Pending != null) return;
+        if (State.Returns.Count > 0 || !Main.mouseItem.IsAir) { bulkAction = ChestAction.None; return; }
+        bool deposit = bulkAction is ChestAction.DepositAll or ChestAction.QuickStack;
+        while (bulkSlot < (deposit ? 50 : items.Length)) {
+            int slot = bulkSlot++;
+            if (deposit) {
+                if (!StorageActions.CanDeposit(Main.LocalPlayer.inventory[slot], slot, category, bulkAction, items, capacity)) continue;
+                viewReady = false;
+                State.BeginDeposit(ref Main.LocalPlayer.inventory[slot], false, true, bulkAction == ChestAction.QuickStack);
+            }
+            else {
+                if (items[slot].IsAir) continue;
+                bool restock = bulkAction == ChestAction.Restock;
+                int amount = StorageActions.InventorySpace(Main.LocalPlayer, items[slot], restock);
+                if (amount == 0) continue;
+                viewReady = false;
+                State.BeginWithdraw(slot, revision, amount, true, restock);
+            }
+            return;
+        }
+        bulkAction = ChestAction.None;
+        Status = "";
     }
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
     {
@@ -153,20 +205,22 @@ public sealed class StorageUI : ModSystem
 
     private static void Rect(Rectangle bounds, Color color) => Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, bounds, color);
     private static void Text(string text, int x, int y, Color? color = null, float scale = .85f) => Utils.DrawBorderString(Main.spriteBatch, text, new Vector2(x, y), color ?? Color.White, scale);
-    private static bool Button(Rectangle box, string label, bool enabled = true, bool active = false)
+    private static bool Button(Rectangle box, string label, bool enabled = true, bool active = false, string hint = null)
     {
         bool hover = box.Contains(Mouse);
-        Rect(box, !enabled ? new Color(38, 44, 56) : active ? new Color(37, 102, 92) : hover ? new Color(63, 85, 108) : new Color(40, 56, 76));
-        Utils.DrawBorderString(Main.spriteBatch, label, new Vector2(box.Center.X, box.Center.Y), enabled ? Color.White : Color.Gray, .8f, .5f, .5f);
+        Color color = !enabled ? Color.Gray : active || hover ? new Color(255, 240, 20) : Color.White;
+        Utils.DrawBorderString(Main.spriteBatch, label, new Vector2(box.X, box.Y + 2), color, .8f);
+        if (hover && hint != null) Main.instance.MouseText(hint);
         if (!enabled || !Click(box)) return false;
         UsedClick();
+        SoundEngine.PlaySound(SoundID.MenuTick);
         return true;
     }
-    private static void DrawItem(Item item, int x, int y, float scale = .78f)
+    private static void DrawItem(Item item, int x, int y, float scale = .85f)
     {
         float oldScale = Main.inventoryScale;
         Main.inventoryScale = scale;
-        ItemSlot.Draw(Main.spriteBatch, ref item, ItemSlot.Context.BankItem, new Vector2(x, y));
+        ItemSlot.Draw(Main.spriteBatch, ref item, ItemSlot.Context.ChestItem, new Vector2(x, y));
         Main.inventoryScale = oldScale;
     }
     private static void HoverItem(Item item)
@@ -179,29 +233,27 @@ public sealed class StorageUI : ModSystem
     private static void Draw()
     {
         Rectangle box = Bounds();
-        Rect(box, Background);
-        Rect(new Rectangle(box.X, box.Y, box.Width, 3), Accent);
-        string title = mode == Mode.Select ? Categories.Text("ChooseCategory") : mode == Mode.Transfer ? Categories.Text("TransferChest") : viewReady ? Categories.Text("ChestTitle", Categories.Name(category)) : Categories.Text("SortingChest");
-        Text(title, box.X + 16, box.Y + 12, Accent, 1f);
-        if (Button(new Rectangle(box.Right - 42, box.Y + 9, 30, 28), "×")) { Close(); return; }
+        string title = mode == Mode.Select ? Categories.Text("ChooseCategory") : mode == Mode.Transfer ? Categories.Text("TransferChest") : hasView ? Categories.Text("ChestTitle", Categories.Name(category)) : Categories.Text("SortingChest");
+        Text(title, box.X, box.Y, Color.White, .9f);
+        if (Button(new Rectangle(box.Right - 28, box.Y, 28, 26), "×")) { Close(); return; }
 
         if (mode == Mode.Select) DrawSelector(box);
         else if (mode == Mode.Transfer) DrawTransfer(box);
         else DrawChest(box);
 
-        string status = State.Pending != null ? Categories.Text(State.Pending.World == StorageWorld.WorldKey ? "Pending" : "PendingWorld") : Status;
-        Text(status, box.X + 16, box.Bottom - 43, new Color(240, 213, 149), .72f);
-        if (State.Returns.Count > 0 && Button(new Rectangle(box.Right - 188, box.Bottom - 42, 172, 30), Categories.Text("CollectReturn"))) State.CollectReturn();
-        Text(Categories.Text("CloseHint"), box.X + 16, box.Bottom - 21, Color.SlateGray, .67f);
+        string message = bulkAction != ChestAction.None ? Categories.Text("Working") : State.Pending != null ? Categories.Text(State.Pending.World == StorageWorld.WorldKey ? "Pending" : "PendingWorld") : Status;
+        if (State.Returns.Count > 0) {
+            if (Button(new Rectangle(box.X, box.Bottom - 24, 230, 24), Categories.Text("CollectReturn"))) State.CollectReturn();
+        }
+        else if (message.Length > 0) Text(message, box.X, box.Bottom - 22, Accent, .7f);
     }
 
     private static void DrawSelector(Rectangle box)
     {
-        Text(Categories.Text("ChooseHint"), box.X + 16, box.Y + 49, Color.LightGray, .78f);
         for (int i = 0; i < Categories.Count; i++) {
             StorageCategory value = (StorageCategory)i;
-            Rectangle button = new(box.X + 16 + i % 4 * 163, box.Y + 82 + i / 4 * 50, 151, 40);
-            if (Button(button, Categories.Name(value), true, value == State.SelectedCategory)) {
+            Rectangle button = new(box.X + 10 + i % 4 * 162, box.Y + 44 + i / 4 * 44, 150, 32);
+            if (Button(button, Categories.Name(value), true, value == (selectingPlacedChest ? category : State.SelectedCategory))) {
                 State.SelectedCategory = value;
                 if (selectingPlacedChest) {
                     StorageNetwork.Configure(Position, value);
@@ -210,36 +262,31 @@ public sealed class StorageUI : ModSystem
                 else Close();
                 break;
             }
-            Rect(new Rectangle(button.X, button.Y, 4, button.Height), Categories.Color(value));
+            Rect(new Rectangle(button.X - 9, button.Y + 7, 4, 10), Categories.Color(value));
         }
-        Text(Categories.Text("Selected", Categories.Name(State.SelectedCategory)), box.X + 16, box.Y + 296, Accent);
     }
 
     private static void DrawTransfer(Rectangle box)
     {
-        Text(Categories.Text("TransferHint"), box.X + 16, box.Y + 50, Color.LightGray, .8f);
-        Rectangle deposit = new(box.X + 24, box.Y + 103, 102, 102);
-        Rect(deposit, deposit.Contains(Mouse) ? new Color(40, 109, 98) : new Color(32, 67, 70));
-        DrawItem(selected, deposit.X + 24, deposit.Y + 20, 1f);
-        Text(Categories.Text("Deposit"), deposit.X + 19, deposit.Bottom - 23, Accent, .78f);
+        Rectangle deposit = new(box.X, box.Y + 40, 52, 52);
+        DrawItem(selected, deposit.X, deposit.Y, 1f);
         if (deposit.Contains(Mouse)) {
             HoverItem(selected);
+            if (selected.IsAir) Main.instance.MouseText(Categories.Text("TransferHint"));
             if (Click(deposit)) { State.BeginDeposit(ref Main.mouseItem, true); UsedClick(); }
         }
-        if (selected.IsAir) Text(Categories.Text("SelectHint"), box.X + 151, box.Y + 112, Color.LightGray);
+        if (selected.IsAir) Text(Categories.Text("SelectHint"), box.X + 72, box.Y + 48, Color.LightGray, .8f);
         else {
-            Text(selected.Name, box.X + 151, box.Y + 101, Color.White, .95f);
-            Text(Categories.Text("ItemCategory", Categories.Name(Categories.Classify(selected))), box.X + 151, box.Y + 136, Categories.Color(Categories.Classify(selected)));
-            Text(stockReady ? Categories.Text("StockCount", stock) : Categories.Text("Loading"), box.X + 151, box.Y + 172, Accent, 1f);
-            Text(Categories.Text("MatchingChests", matchingChests), box.X + 151, box.Y + 211, Color.LightGray);
+            Text(selected.Name, box.X + 72, box.Y + 36, Color.White, .85f);
+            Text(stockReady ? Categories.Text("StockCount", stock) : Categories.Text("Loading"), box.X + 72, box.Y + 64, Accent, .85f);
+            Text(Categories.Text("ItemCategory", Categories.Name(Categories.Classify(selected))), box.X + 72, box.Y + 94, Color.LightGray, .75f);
+            Text(Categories.Text("MatchingChests", matchingChests), box.X + 72, box.Y + 118, Color.LightGray, .75f);
         }
-        Text(Categories.Text("TransferHelp1"), box.X + 24, box.Y + 267, Color.LightGray, .78f);
-        Text(Categories.Text("TransferHelp2"), box.X + 24, box.Y + 292, Color.LightGray, .78f);
     }
 
     private static void DrawChest(Rectangle box)
     {
-        if (!viewReady) {
+        if (!hasView) {
             Text(Categories.Text("Loading"), box.X + 16, box.Y + 60);
             // An interrupted placement can leave an empty unbound chest; claiming it is explicit.
             if (StorageWorld.TryChest(Position, out var chest) && chest.Owner.Length == 0 && Button(new Rectangle(box.X + 16, box.Y + 100, 220, 36), Categories.Text("Claim"))) {
@@ -248,29 +295,32 @@ public sealed class StorageUI : ModSystem
             return;
         }
         int occupied = items.Count(i => !i.IsAir);
-        Text(Categories.Text("Capacity", occupied, capacity), box.X + 16, box.Y + 48, Color.LightGray, .78f);
-        for (int p = 0; p < 3; p++) if (Button(new Rectangle(box.X + 277 + p * 68, box.Y + 43, 60, 29), (p + 1).ToString(), true, page == p)) page = p;
-        bool empty = occupied == 0 && State.Pending == null;
-        if (Button(new Rectangle(box.Right - 172, box.Y + 43, 156, 29), Categories.Text("ChangeCategory"), empty)) { selectingPlacedChest = true; mode = Mode.Select; return; }
+        int pages = capacity > 40 || items.Skip(40).Any(i => !i.IsAir) ? 3 : 1;
+        page = Math.Min(page, pages - 1);
+        if (pages > 1) for (int p = 0; p < pages; p++) if (Button(PageBounds(box, p), (p + 1).ToString(), true, page == p)) page = p;
+        Text(Categories.Text("Capacity", occupied, capacity), box.X + 150, box.Y + 224, Color.LightGray, .7f);
+        bool available = viewReady && State.Pending == null && State.Returns.Count == 0 && bulkAction == ChestAction.None && Main.mouseItem.IsAir;
+        string[] labels = { "LootAll", "DepositAll", "QuickStack", "Restock", "SortItems", "ChangeCategory" };
+        for (int action = 0; action < labels.Length; action++) {
+            bool enabled = available && (action != 5 || occupied == 0);
+            if (!Button(new Rectangle(box.X + 480, box.Y + 32 + action * 29, 166, 26), Categories.Text(labels[action]), enabled, false, Categories.Text(labels[action] + "Hint"))) continue;
+            if (action < 4) StartAction((ChestAction)(action + 1));
+            else if (action == 4) { viewReady = false; State.BeginSort(revision); }
+            else { selectingPlacedChest = true; mode = Mode.Select; return; }
+        }
+        if (bulkAction != ChestAction.None && Button(new Rectangle(box.X + 480, box.Y + 208, 166, 26), Categories.Text("Cancel"))) bulkAction = ChestAction.None;
 
         for (int i = 0; i < 40; i++) {
             int slot = page * 40 + i;
-            int x = box.X + 16 + i % 10 * 48;
-            int y = box.Y + 88 + i / 10 * 49;
-            var bounds = new Rectangle(x, y, 44, 44);
-            DrawItem(items[slot], x, y);
-            if (slot >= capacity) Rect(new Rectangle(x, y + 41, 40, 3), Color.Orange);
+            Rectangle bounds = SlotBounds(box, i);
+            DrawItem(items[slot], bounds.X, bounds.Y);
+            if (slot >= capacity) Rect(new Rectangle(bounds.X, bounds.Y + 41, 40, 3), Color.Orange);
             if (!bounds.Contains(Mouse)) continue;
             HoverItem(items[slot]);
-            if (!Click(bounds)) continue;
+            if (!Click(bounds) || !viewReady || bulkAction != ChestAction.None || State.Pending != null) continue;
             UsedClick();
             if (!Main.mouseItem.IsAir) State.BeginDeposit(ref Main.mouseItem, false);
-            else if (!items[slot].IsAir) State.BeginWithdraw(slot, revision);
+            else if (!items[slot].IsAir) State.BeginWithdraw(slot, revision, toInventory: Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift));
         }
-        Text(Categories.Text("ChestHelp1"), box.Right - 172, box.Y + 99, Color.LightGray, .73f);
-        Text(Categories.Text("ChestHelp2"), box.Right - 172, box.Y + 128, Color.LightGray, .73f);
-        Text(Categories.Text("ChestHelp3"), box.Right - 172, box.Y + 157, Color.LightGray, .73f);
-        if (capacity == 40) Text(Categories.Text("OverflowHint"), box.X + 16, box.Y + 290, Color.Orange, .73f);
-        else Text(Categories.Text("ShiftHint"), box.X + 16, box.Y + 290, Color.LightGray, .73f);
     }
 }

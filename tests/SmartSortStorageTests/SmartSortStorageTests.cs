@@ -207,6 +207,7 @@ public sealed class Verification : ModSystem
             withdrawal.Sequence = 2; withdrawal.Revision = placed.Revision;
             var otherWithdrawal = StorageWorld.Process(otherPlayer, withdrawal);
             Check("Server refuses another owner's withdrawal", otherWithdrawal.Status == "NotOwner" && otherWithdrawal.Returned.IsAir && placed.Items[0].stack == 5);
+            VerifyChestActions(player, placed);
             log.Add($"RESULT: {passed} passed, 0 failed");
             File.WriteAllLines(Path.Combine(Program.SavePath, "verification.txt"), log);
             Console.WriteLine($"SMART_SORT_TESTS_PASS {passed}");
@@ -220,11 +221,124 @@ public sealed class Verification : ModSystem
         }
     }
 
+    private void VerifyChestActions(Player player, SortingChestEntity chest)
+    {
+        chest.Items = Enumerable.Range(0, 120).Select(_ => new Item()).ToArray();
+        chest.Items[41] = new Item(ItemID.StoneBlock, 20);
+        chest.Items[119] = new Item(ItemID.StoneBlock, 30);
+        chest.Items[10] = new Item(ItemID.DirtBlock, 10);
+        StorageActions.Sort(chest, 120);
+        Check("Sort merges matching stacks across all pages", chest.Items.Count(i => !i.IsAir) == 2 && chest.Items.Single(i => i.type == ItemID.StoneBlock).stack == 50);
+        Check("Sort puts items in order before empty slots", !chest.Items[0].IsAir && !chest.Items[1].IsAir && chest.Items[0].type < chest.Items[1].type && chest.Items.Skip(2).All(i => i.IsAir));
+        chest.Items[119] = Tagged("overflow", 7);
+        var overflow = chest.Items[119];
+        StorageActions.Sort(chest, 40);
+        Check("Sorting 40 slots preserves overflow objects and data", ReferenceEquals(chest.Items[119], overflow) && ((TaggedMaterial)chest.Items[119].ModItem).Tag == "overflow");
+        chest.Items[0] = Tagged("a", 3); chest.Items[1] = Tagged("b", 4); chest.Items[2] = Tagged("a", 5);
+        StorageActions.Sort(chest, 40);
+        Check("Sort respects modded stacking restrictions", chest.Items.Take(40).Count(i => !i.IsAir) == 2 && chest.Items.Take(40).Single(i => !i.IsAir && ((TaggedMaterial)i.ModItem).Tag == "a").stack == 8);
+
+        var stone = new Item(ItemID.StoneBlock, 20);
+        var contents = Enumerable.Range(0, 120).Select(_ => new Item()).ToArray();
+        Check("Deposit all skips the hotbar", !StorageActions.CanDeposit(stone, 0, StorageCategory.Blocks, ChestAction.DepositAll, contents, 120));
+        Check("Deposit all accepts matching backpack items", StorageActions.CanDeposit(stone, 10, StorageCategory.Blocks, ChestAction.DepositAll, contents, 120));
+        stone.favorited = true;
+        Check("Deposit all protects favorite items", !StorageActions.CanDeposit(stone, 10, StorageCategory.Blocks, ChestAction.DepositAll, contents, 120));
+        stone.favorited = false;
+        Check("Deposit all respects the selected category", !StorageActions.CanDeposit(stone, 10, StorageCategory.Ammo, ChestAction.DepositAll, contents, 120));
+        Check("Quick stack skips new item types", !StorageActions.CanDeposit(stone, 10, StorageCategory.Blocks, ChestAction.QuickStack, contents, 120));
+        contents[41] = new Item(ItemID.StoneBlock);
+        Check("Quick stack matches across active pages", StorageActions.CanDeposit(stone, 0, StorageCategory.Blocks, ChestAction.QuickStack, contents, 120));
+        Check("Quick stack ignores disabled overflow pages", !StorageActions.CanDeposit(stone, 10, StorageCategory.Blocks, ChestAction.QuickStack, contents, 40));
+
+        for (int i = 0; i < 58; i++) player.inventory[i] = new Item();
+        player.inventory[0] = new Item(ItemID.StoneBlock, stone.maxStack - 3) { favorited = true };
+        Check("Restock requests only the missing quantity", StorageActions.InventorySpace(player, stone, true) == 3);
+        Item rest = StorageActions.IntoInventory(player, stone.Clone(), true);
+        Check("Restock fills favorites and leaves new slots empty", rest.stack == 17 && player.inventory[0].stack == stone.maxStack && player.inventory[0].favorited && player.inventory.Skip(1).All(i => i.IsAir));
+        for (int i = 0; i < 50; i++) player.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+        Check("Loot all detects a full inventory", StorageActions.InventorySpace(player, stone, false) == 0);
+        player.inventory[11].TurnToAir();
+        Check("Loot all uses an available inventory slot", StorageActions.IntoInventory(player, stone.Clone(), false).IsAir && player.inventory[11].stack == 20);
+
+        Main.netMode = NetmodeID.SinglePlayer;
+        player.position = new Vector2(1600, 1600);
+        var state = player.GetModPlayer<StoragePlayer>();
+        state.NextSequence = 1000;
+        state.Pending = null; state.Returns.Clear(); Main.mouseItem = new Item();
+        chest.Items = Enumerable.Range(0, 120).Select(_ => new Item()).ToArray();
+        chest.Items[119] = Tagged("split", 12);
+        var partial = new TransferRequest { Sequence = state.NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Withdraw, Position = chest.Position, Slot = 119, Revision = chest.Revision, Amount = 5, ToInventory = true, ExistingOnly = true };
+        var receipt = StorageWorld.Process(player, partial);
+        Check("Partial withdrawal preserves quantity and modded data", receipt.Returned.stack == 5 && chest.Items[119].stack == 7 && ((TaggedMaterial)receipt.Returned.ModItem).Tag == "split");
+        StorageWorld.Process(player, partial);
+        Check("Partial withdrawal retry executes once", chest.Items[119].stack == 7);
+        var loaded = TransferRequest.Load(partial.Save());
+        Check("Bulk transfer destination and amount survive saving", loaded.Amount == 5 && loaded.ToInventory && loaded.ExistingOnly);
+        using (var wire = new MemoryStream()) {
+            using var writer = new BinaryWriter(wire, System.Text.Encoding.UTF8, true);
+            partial.Write(writer); wire.Position = 0;
+            using var reader = new BinaryReader(wire);
+            var network = TransferRequest.Read(reader);
+            Check("Bulk transfer parameters survive networking", network.Amount == 5 && network.ToInventory && network.ExistingOnly);
+        }
+        var sort = new TransferRequest { Sequence = state.NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Sort, Position = chest.Position, Revision = chest.Revision };
+        receipt = StorageWorld.Process(player, sort);
+        int version = chest.Revision;
+        Check("Sort transaction operates on the owned chest", receipt.Status == "Sorted" && chest.Items[0].stack == 7 && chest.Items[119].IsAir);
+        StorageWorld.Process(player, sort);
+        Check("Sort transaction retry executes once", chest.Revision == version);
+        sort.Sequence = state.NextSequence++;
+        Check("Sort rejects a stale snapshot", StorageWorld.Process(player, sort).Status == "Changed");
+        sort.Sequence = state.NextSequence++; sort.Revision = chest.Revision;
+        chest.Owner = "another-owner";
+        Check("Sort checks chest ownership", StorageWorld.Process(player, sort).Status == "NotOwner");
+        chest.Owner = state.OwnerId;
+        sort.Sequence = state.NextSequence++; player.position = Vector2.Zero;
+        Check("Sort checks interaction distance", StorageWorld.Process(player, sort).Status == "OutOfRange");
+        player.position = new Vector2(1600, 1600);
+
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var start = typeof(StorageUI).GetMethod("StartAction", flags);
+        var pump = typeof(StorageUI).GetMethod("PumpAction", flags);
+        var actionField = typeof(StorageUI).GetField("bulkAction", flags);
+        void Run(ChestAction action) {
+            StorageUI.OpenChest(chest.Position);
+            start.Invoke(null, new object[] { action });
+            for (int i = 0; i < 150 && (ChestAction)actionField.GetValue(null) != ChestAction.None; i++) pump.Invoke(null, null);
+            Check($"{action} queue completes", (ChestAction)actionField.GetValue(null) == ChestAction.None && state.Pending == null && state.Returns.Count == 0);
+        }
+        chest.Items = Enumerable.Range(0, 120).Select(_ => new Item()).ToArray();
+        for (int i = 0; i < 58; i++) player.inventory[i] = new Item();
+        player.inventory[0] = new Item(ItemID.StoneBlock, 3);
+        player.inventory[10] = new Item(ItemID.StoneBlock, 20);
+        player.inventory[11] = new Item(ItemID.DirtBlock, 7) { favorited = true };
+        player.inventory[12] = new Item(ItemID.IronBroadsword);
+        Run(ChestAction.DepositAll);
+        Check("Deposit all moves eligible items and preserves protected slots", chest.Items[0].stack == 20 && player.inventory[10].IsAir && player.inventory[0].stack == 3 && player.inventory[11].stack == 7 && player.inventory[12].type == ItemID.IronBroadsword);
+        player.inventory[13] = new Item(ItemID.DirtBlock, 8);
+        Run(ChestAction.QuickStack);
+        Check("Quick stack moves matching hotbar items and leaves new types", chest.Items[0].stack == 23 && player.inventory[0].IsAir && player.inventory[13].stack == 8);
+        player.inventory[0] = new Item(ItemID.StoneBlock, stone.maxStack - 4);
+        Run(ChestAction.Restock);
+        Check("Restock queue withdraws exactly the inventory deficit", chest.Items[0].stack == 19 && player.inventory[0].stack == stone.maxStack);
+        chest.Items[119] = new Item(ItemID.StoneBlock, 6);
+        Run(ChestAction.LootAll);
+        Check("Loot all reaches every page and leaves the mouse free", chest.Items.All(i => i.IsAir) && Main.mouseItem.IsAir && player.inventory.Where(i => i.type == ItemID.StoneBlock).Sum(i => i.stack) == stone.maxStack + 25);
+        chest.Items[0] = new Item(ItemID.StoneBlock, 12);
+        for (int i = 0; i < 50; i++) player.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+        Run(ChestAction.LootAll);
+        Check("Loot all leaves items in the chest when inventory is full", chest.Items[0].stack == 12 && state.Returns.Count == 0);
+        StorageUI.Close();
+    }
+
     private void VerifyInterfaceCoordinates()
     {
         const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
         var boundsMethod = typeof(StorageUI).GetMethod("Bounds", flags);
         var clickMethod = typeof(StorageUI).GetMethod("Click", flags);
+        var slotMethod = typeof(StorageUI).GetMethod("SlotBounds", flags);
+        var pageMethod = typeof(StorageUI).GetMethod("PageBounds", flags);
         var cacheInputMethod = typeof(PlayerInput).GetMethod("CacheOriginalInput", flags);
         var scaleField = typeof(Main).GetField("_uiScaleUsed", flags);
         float previousScale = Main.UIScale;
@@ -240,8 +354,7 @@ public sealed class Verification : ModSystem
                 PlayerInput.CacheOriginalScreenDimensions();
                 PlayerInput.SetZoom_UI();
                 var panel = (Rectangle)boundsMethod.Invoke(null, null);
-                var expected = scale <= 1.5f ? new Rectangle(590, 90, 680, 380) : new Rectangle(140, 150, 680, 380);
-                Check($"Panel layout uses the UI viewport at {scale:P0}", panel == expected);
+                Check($"Panel layout uses the UI viewport at {scale:P0}", panel.X == 73 && panel.Width == 650 && panel.Bottom <= Main.screenHeight && panel.Y >= 252);
 
                 bool Hit(Rectangle target, Point physicalPoint) {
                     Main.mouseX = physicalPoint.X;
@@ -257,9 +370,9 @@ public sealed class Verification : ModSystem
                     Point outside = Vector2.Transform(new Vector2(target.Right + 8, target.Center.Y), Matrix.CreateScale(scale)).ToPoint();
                     return Hit(target, center) && !Hit(target, outside);
                 }
-                bool slotsAligned = Enumerable.Range(0, 40).All(i => Aligned(new Rectangle(panel.X + 16 + i % 10 * 48, panel.Y + 88 + i / 10 * 49, 44, 44)));
+                bool slotsAligned = Enumerable.Range(0, 40).All(i => Aligned((Rectangle)slotMethod.Invoke(null, new object[] { panel, i })));
                 Check($"All chest slots follow the visible cursor at {scale:P0}", slotsAligned);
-                bool pagesAligned = Enumerable.Range(0, 3).All(p => Aligned(new Rectangle(panel.X + 277 + p * 68, panel.Y + 43, 60, 29)));
+                bool pagesAligned = Enumerable.Range(0, 3).All(p => Aligned((Rectangle)pageMethod.Invoke(null, new object[] { panel, p })));
                 Check($"All page buttons follow the visible cursor at {scale:P0}", pagesAligned);
             }
         }

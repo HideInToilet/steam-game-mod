@@ -61,8 +61,8 @@ public sealed class StorageWorld : ModSystem
     {
         Item item = request.Item.Clone();
         var result = new TransferReceipt { Returned = item };
-        if (player.dead || (byte)request.Kind > (byte)TransferKind.Withdraw) { result.Status = "Unavailable"; return result; }
-        if (request.Kind != TransferKind.Withdraw && (item.IsAir || item.stack <= 0 || item.stack > item.maxStack)) { result.Status = "Unavailable"; return result; }
+        if (player.dead || (byte)request.Kind > (byte)TransferKind.Sort) { result.Status = "Unavailable"; return result; }
+        if ((request.Kind == TransferKind.ChestDeposit || request.Kind == TransferKind.RemoteDeposit) && (item.IsAir || item.stack <= 0 || item.stack > item.maxStack)) { result.Status = "Unavailable"; return result; }
 
         if (request.Kind == TransferKind.RemoteDeposit) {
             if (!player.HasItem(ModContent.ItemType<TransferChestItem>())) { result.Status = "NeedTransfer"; return result; }
@@ -73,17 +73,24 @@ public sealed class StorageWorld : ModSystem
         else {
             if (!TryChest(request.Position, out var chest) || !Near(player, request.Position)) { result.Status = "OutOfRange"; return result; }
             if (chest.Owner != owner) { result.Status = "NotOwner"; return result; }
+            if (request.Kind == TransferKind.Sort) {
+                if (request.Revision != chest.Revision) { result.Status = "Changed"; return result; }
+                StorageActions.Sort(chest, StorageConfig.Capacity);
+                result.Status = "Sorted";
+                return result;
+            }
             if (request.Kind == TransferKind.Withdraw) {
                 result.Returned = new Item();
                 if ((uint)request.Slot >= SortingChestEntity.MaxSlots || request.Revision != chest.Revision || chest.Items[request.Slot].IsAir) { result.Status = "Changed"; return result; }
-                result.Returned = chest.Items[request.Slot].Clone();
-                chest.Items[request.Slot].TurnToAir();
+                if (request.Amount < 0) { result.Status = "Unavailable"; return result; }
+                result.Returned = ItemLoader.TransferWithLimit(chest.Items[request.Slot], request.Amount == 0 ? chest.Items[request.Slot].stack : request.Amount);
                 chest.Changed();
                 result.Moved = result.Returned.stack;
                 result.Status = "Withdrawn";
                 return result;
             }
             if (chest.Category != Categories.Classify(item)) { result.Status = "WrongCategory"; return result; }
+            if (request.ExistingOnly && !chest.Items.Take(StorageConfig.Capacity).Any(i => !i.IsAir && i.type == item.type && ItemLoader.CanStack(i, item))) { result.Status = "NoMatchingStack"; return result; }
             result.Moved = StorageEngine.Deposit(new[] { chest }, item, StorageConfig.Capacity);
         }
         result.Status = item.IsAir ? "Deposited" : result.Moved > 0 ? "Partial" : "Full";
