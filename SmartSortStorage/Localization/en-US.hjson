@@ -57,6 +57,7 @@ Mods: {
 		}
 
 		UI: {
+			CraftingChanged: Storage changed. Retrieved materials were returned; try crafting again.
 			LootAll: Loot All
 			DepositAll: Deposit All
 			QuickStack: Quick Stack

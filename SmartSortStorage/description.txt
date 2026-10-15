@@ -14,7 +14,10 @@ Craft a Portable Transfer Chest with 1 Sorting Chest, 3 Fallen Stars, and 5 Iron
 
 COMPATIBILITY
 For Terraria 1.4.4 / tModLoader. Modded items are classified by their item properties, with modded item data and stacking rules preserved. Storage belongs to the character that placed each chest, within the current world. Multiplayer participants must use the same mod version.
-These custom chests are not currently available as crafting-material sources for Nearby Chest Crafting or Magic Storage.
+RECOMMENDED COMPANION
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757]Nearby Chest Crafting / 附近箱子制作[/url]
+Install Nearby Chest Crafting 1.1.2+ with Smart Sort Storage 0.1.4+ to craft directly from your nearby sorting chests. All 120 slots participate, including existing overflow items in 40-slot mode. Uses Nearby Chest Crafting's range and enable setting; no Portable Transfer Chest is required. Both mods also work on their own.
+Magic Storage integration is not included.
 
 智能分类仓储：分类箱 + 随身中转箱。
 
@@ -30,4 +33,9 @@ These custom chests are not currently available as crafting-material sources for
 用1分类箱、3坠落之星和5铁锭或铅锭合成随身中转箱，放在背包中右键打开。
 
 兼容说明
-适用于 Terraria 1.4.4 / tModLoader，按物品属性归类模组物品。箱子归属当前世界内放置它的角色，联机各端需使用同一版本。目前附近箱子制作和魔法存储不能将这些分类箱作为制作材料来源。
+适用于 Terraria 1.4.4 / tModLoader，按物品属性归类模组物品。箱子归属当前世界内放置它的角色，联机各端需使用同一版本。
+
+推荐搭配
+[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757]附近箱子制作 / Nearby Chest Crafting[/url]
+同时启用附近箱子制作 1.1.2+ 和智能分类仓储 0.1.4+，即可直接使用附近自己的分类箱材料制作物品。全部120格参与制作，关闭扩容后额外格子的已有材料也可使用。沿用附近箱子制作的范围和开关，无需携带中转箱。两个模组也可各自独立使用。
+尚未提供魔法存储集成。

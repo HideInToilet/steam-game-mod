@@ -61,7 +61,7 @@ public sealed class StorageWorld : ModSystem
     {
         Item item = request.Item.Clone();
         var result = new TransferReceipt { Returned = item };
-        if (player.dead || (byte)request.Kind > (byte)TransferKind.Sort) { result.Status = "Unavailable"; return result; }
+        if (player.dead || (byte)request.Kind > (byte)TransferKind.CraftingWithdraw) { result.Status = "Unavailable"; return result; }
         if ((request.Kind == TransferKind.ChestDeposit || request.Kind == TransferKind.RemoteDeposit) && (item.IsAir || item.stack <= 0 || item.stack > item.maxStack)) { result.Status = "Unavailable"; return result; }
 
         if (request.Kind == TransferKind.RemoteDeposit) {
@@ -71,7 +71,10 @@ public sealed class StorageWorld : ModSystem
             result.Moved = StorageEngine.Deposit(targets, item, StorageConfig.Capacity);
         }
         else {
-            if (!TryChest(request.Position, out var chest) || !Near(player, request.Position)) { result.Status = "OutOfRange"; return result; }
+            bool inRange = request.Kind == TransferKind.CraftingWithdraw
+                ? StorageCrafting.InRange(player, request.Position, StorageCrafting.Range)
+                : Near(player, request.Position);
+            if (!TryChest(request.Position, out var chest) || !inRange) { result.Status = "OutOfRange"; return result; }
             if (chest.Owner != owner) { result.Status = "NotOwner"; return result; }
             if (request.Kind == TransferKind.Sort) {
                 if (request.Revision != chest.Revision) { result.Status = "Changed"; return result; }
@@ -79,10 +82,10 @@ public sealed class StorageWorld : ModSystem
                 result.Status = "Sorted";
                 return result;
             }
-            if (request.Kind == TransferKind.Withdraw) {
+            if (request.Kind == TransferKind.Withdraw || request.Kind == TransferKind.CraftingWithdraw) {
                 result.Returned = new Item();
                 if ((uint)request.Slot >= SortingChestEntity.MaxSlots || request.Revision != chest.Revision || chest.Items[request.Slot].IsAir) { result.Status = "Changed"; return result; }
-                if (request.Amount < 0) { result.Status = "Unavailable"; return result; }
+                if (request.Amount < 0 || (request.Kind == TransferKind.CraftingWithdraw && request.Amount == 0)) { result.Status = "Unavailable"; return result; }
                 result.Returned = ItemLoader.TransferWithLimit(chest.Items[request.Slot], request.Amount == 0 ? chest.Items[request.Slot].stack : request.Amount);
                 chest.Changed();
                 result.Moved = result.Returned.stack;

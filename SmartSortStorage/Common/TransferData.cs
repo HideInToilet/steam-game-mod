@@ -5,7 +5,7 @@ using Terraria.ModLoader.IO;
 
 namespace SmartSortStorage.Common;
 
-public enum TransferKind : byte { RemoteDeposit, ChestDeposit, Withdraw, Sort }
+public enum TransferKind : byte { RemoteDeposit, ChestDeposit, Withdraw, Sort, CraftingWithdraw }
 
 public sealed class TransferRequest
 {

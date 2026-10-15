@@ -18,6 +18,7 @@ public sealed class StoragePlayer : ModPlayer
     public long NextSequence = 1;
     public TransferRequest Pending;
     public readonly List<Item> Returns = new();
+    public readonly List<Item> CraftingItems = new();
     private int retryTimer;
 
     public override void SaveData(TagCompound tag)
@@ -27,6 +28,7 @@ public sealed class StoragePlayer : ModPlayer
         tag["next"] = NextSequence;
         if (Pending != null) tag["pending"] = Pending.Save();
         tag["returns"] = Returns.Select(ItemIO.Save).ToList();
+        tag["craftingItems"] = CraftingItems.Select(ItemIO.Save).ToList();
     }
     public override void LoadData(TagCompound tag)
     {
@@ -37,6 +39,8 @@ public sealed class StoragePlayer : ModPlayer
         Pending = tag.ContainsKey("pending") ? TransferRequest.Load(tag.GetCompound("pending")) : null;
         Returns.Clear();
         Returns.AddRange(tag.GetList<TagCompound>("returns").Select(ItemIO.Load));
+        CraftingItems.Clear();
+        CraftingItems.AddRange(tag.GetList<TagCompound>("craftingItems").Select(ItemIO.Load));
     }
 
     public override void OnEnterWorld()
@@ -60,7 +64,7 @@ public sealed class StoragePlayer : ModPlayer
 
     public bool BeginDeposit(ref Item source, bool remote, bool toInventory = false, bool existingOnly = false)
     {
-        if (Pending != null || source.IsAir || Returns.Count > 0) return false;
+        if (Pending != null || source.IsAir || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return false;
         var request = new TransferRequest {
             Sequence = NextSequence++, World = StorageWorld.WorldKey,
             Kind = remote ? TransferKind.RemoteDeposit : TransferKind.ChestDeposit,
@@ -77,7 +81,7 @@ public sealed class StoragePlayer : ModPlayer
 
     public void BeginWithdraw(int slot, int revision, int amount = 0, bool toInventory = false, bool existingOnly = false)
     {
-        if (Pending != null || Returns.Count > 0) return;
+        if (Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return;
         Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Withdraw, Position = StorageUI.Position, Slot = slot, Revision = revision, Amount = amount, ToInventory = toInventory, ExistingOnly = existingOnly };
         retryTimer = 180;
         StorageNetwork.SendTransfer(Pending);
@@ -85,7 +89,7 @@ public sealed class StoragePlayer : ModPlayer
 
     public void BeginSort(int revision)
     {
-        if (Pending != null || Returns.Count > 0) return;
+        if (Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return;
         Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Sort, Position = StorageUI.Position, Revision = revision };
         retryTimer = 180;
         StorageNetwork.SendTransfer(Pending);
@@ -94,6 +98,13 @@ public sealed class StoragePlayer : ModPlayer
     public void Complete(TransferReceipt receipt)
     {
         if (Pending == null || receipt.Sequence != Pending.Sequence || Pending.World != StorageWorld.WorldKey) return;
+        if (Pending.Kind == TransferKind.CraftingWithdraw) {
+            var request = Pending;
+            if (!receipt.Returned.IsAir) CraftingItems.Add(receipt.Returned.Clone());
+            Pending = null;
+            Player.GetModPlayer<StorageCraftingPlayer>().Transferred(request, receipt);
+            return;
+        }
         bool toInventory = Pending.ToInventory;
         if (!receipt.Returned.IsAir) {
             Item returned = receipt.Returned.Clone();
@@ -101,6 +112,7 @@ public sealed class StoragePlayer : ModPlayer
             if (!returned.IsAir) Returns.Add(returned);
         }
         Pending = null;
+        Player.GetModPlayer<StorageCraftingPlayer>().StorageChanged();
         StorageUI.OperationFinished(receipt);
         if (!toInventory) CollectReturn();
         Recipe.FindRecipes();

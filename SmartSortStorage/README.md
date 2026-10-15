@@ -1,6 +1,6 @@
 # Smart Sort Storage / 智能分类仓储
 
-版本 0.1.3 · tModLoader v2026.08.3.0 / Terraria 1.4.4.9
+版本 0.1.4 · tModLoader v2026.08.3.0 / Terraria 1.4.4.9
 
 [Steam Workshop / 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443) · English / 简体中文
 
@@ -49,7 +49,15 @@
 
 这是基于 Terraria 客户端角色存档的个人箱子归属机制；世界与角色应一起备份。崩溃、单独恢复旧角色或旧世界存档的跨文件一致性不在重复网络包验证范围内。
 
-这套容器通过独立存储界面访问。现有 Nearby Chest Crafting 1.1.1 只扫描原版 `Main.chest`，尚未接入分类箱的物品；两个 Mod 可以同时加载。
+## 推荐搭配：附近箱子制作
+
+订阅 [Nearby Chest Crafting / 附近箱子制作](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)，即可直接使用附近自己的分类箱材料制作物品。需要智能分类仓储 **0.1.4+** 和附近箱子制作 **1.1.2+**，两个模组也可各自独立使用。
+
+沿用附近箱子制作的启用开关与距离设置（默认36格，可配置8～100格），无需打开分类箱或携带中转箱。全部120格参与制作，关闭扩容后额外格子的已有材料仍可使用。配方仍需满足工作台、熔炉等原有条件。
+
+单人游戏直接扣除箱内材料。多人游戏先由服务器确认分类箱取料，再使用原版制作流程生成成品；等待期间关闭背包、死亡或条件变化时，已取出的材料返还背包，放不下的进入暂存领取队列。待确认取料与已取出的材料会随角色保存，重进原世界可继续确认和领取。
+
+English: Pair Smart Sort Storage 0.1.4+ with [Nearby Chest Crafting 1.1.2+](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757) to craft from all three pages of your own nearby sorting chests. The configured crafting range applies; both mods remain independently usable.
 
 ## 安装与构建
 
@@ -68,6 +76,7 @@
 
 ```powershell
 .\scripts\Test-SmartSortStorage.ps1 -TmlPath 'D:\steam\steamapps\common\tModLoader'
+.\scripts\Test-SmartSortStorage.ps1 -TmlPath 'D:\steam\steamapps\common\tModLoader' -WithNearbyCrafting
 ```
 
 0.1.1 使用引擎统一的界面坐标处理鼠标命中和面板布局。自动化验证覆盖 100%、110%、125%、150%、200% 界面缩放下的全部40个格子与三个翻页按钮。

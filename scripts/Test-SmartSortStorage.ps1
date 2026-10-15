@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$TmlPath,
-    [string]$OutputRoot
+    [string]$OutputRoot,
+    [switch]$WithNearbyCrafting
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -16,6 +17,10 @@ New-Item -ItemType Directory -Force -Path $runtime, (Join-Path $saves 'Mods') | 
 
 Push-Location $tmlRoot
 try {
+    if ($WithNearbyCrafting) {
+        & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'NearbyChestCrafting') -tmlsavedirectory $saves
+        if ($LASTEXITCODE -ne 0) { throw 'NearbyChestCrafting failed to compile.' }
+    }
     & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'SmartSortStorage') -tmlsavedirectory $saves
     if ($LASTEXITCODE -ne 0) { throw 'SmartSortStorage failed to compile.' }
     & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'tests\SmartSortStorageTests') -tmlsavedirectory $saves
@@ -32,7 +37,9 @@ foreach ($directory in @('Libraries', 'Content')) {
         New-Item -ItemType Junction -Path $link -Target (Join-Path $tmlRoot $directory) | Out-Null
     }
 }
-Set-Content -LiteralPath (Join-Path $saves 'Mods\enabled.json') -Value '["SmartSortStorage", "SmartSortStorageTests"]' -Encoding UTF8
+$enabledMods = @('SmartSortStorage', 'SmartSortStorageTests')
+if ($WithNearbyCrafting) { $enabledMods += 'NearbyChestCrafting' }
+Set-Content -LiteralPath (Join-Path $saves 'Mods\enabled.json') -Value (ConvertTo-Json -InputObject $enabledMods -Compress) -Encoding UTF8
 Push-Location $runtime
 try {
     & $dotnet 'tModLoader.dll' -server -nosteam -tmlsavedirectory $saves

@@ -1,3 +1,10 @@
+v0.1.4
+Optional Nearby Chest Crafting 1.1.2+ integration: craft from all 120 slots of your nearby sorting chests using the configured crafting range.
+Multiplayer sorting-chest materials are retrieved and confirmed before crafting; interrupted crafts return retrieved materials to the player.
+Added bilingual companion-mod recommendations and Workshop links.
+兼容附近箱子制作 1.1.2+：附近自己的分类箱全部120格可提供制作材料，沿用附近制作的范围设置。
+联机先确认分类箱取料再制作，中断时返还已取出的材料。两个模组简介增加中英双语互相推荐及订阅链接。
+
 v0.1.3 — Initial Workshop release
 
 Category-restricted chests with 14 categories and automatic category names.

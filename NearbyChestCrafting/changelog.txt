@@ -1,3 +1,9 @@
+1.1.2
+Added an optional integration API for Smart Sort Storage 0.1.4+: owned sorting chests supply materials from all 120 slots within the configured range.
+Added bilingual companion-mod recommendations and Workshop links.
+兼容智能分类仓储 0.1.4+：范围内自己的分类箱可从全部120格提供制作材料。
+增加中英双语搭配推荐和创意工坊订阅链接。
+
 1.1.1
 Updated the mod icon and Steam Workshop preview with chest-themed pixel artwork.
 更新模组图标和 Steam 创意工坊预览图，采用木箱主题像素画。

@@ -1,12 +1,23 @@
 using System.IO;
 using Terraria.ModLoader;
 using NearbyChestCrafting.Common.Networking;
+using NearbyChestCrafting.Common.Configs;
 
 namespace NearbyChestCrafting;
 
 public sealed class NearbyChestCrafting : Mod
 {
 	internal static NearbyChestCrafting Instance { get; private set; }
+
+	// Optional integration contract. Zero means nearby crafting is disabled.
+	public override object Call(params object[] args)
+	{
+		if (args.Length == 1 && args[0] is string command && command == "GetCraftingRange") {
+			var config = NearbyChestCraftingConfig.Instance;
+			return config is not null && config.Enabled ? System.Math.Clamp(config.RangeInTiles, 8, 100) : 0;
+		}
+		return base.Call(args);
+	}
 
 	public override void Load()
 	{

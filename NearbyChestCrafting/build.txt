@@ -1,4 +1,4 @@
 displayName = Nearby Chest Crafting / 附近箱子制作
 author = liylei
-version = 1.1.1
+version = 1.1.2
 side = Both

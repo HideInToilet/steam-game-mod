@@ -11,7 +11,7 @@ using SmartSortStorage.UI;
 
 namespace SmartSortStorage.Common;
 
-internal enum Packet : byte { Hello, Configure, Transfer, Receipt, View, ViewStart, ViewSlot, ViewEnd, Stock, StockResult, Notice }
+internal enum Packet : byte { Hello, Configure, Transfer, Receipt, View, ViewStart, ViewSlot, ViewEnd, Stock, StockResult, Notice, CraftingView, CraftingStart, CraftingSlot, CraftingEnd, CraftingUnchanged }
 
 public static class StorageNetwork
 {
@@ -84,6 +84,29 @@ public static class StorageNetwork
         var packet = New(Packet.Notice); packet.Write(key); packet.Send(player.whoAmI);
     }
 
+    public static void CraftingView(int token, ulong knownHash)
+    {
+        if (Main.netMode != NetmodeID.MultiplayerClient) return;
+        Hello();
+        var packet = New(Packet.CraftingView); packet.Write(token); packet.Write(knownHash); packet.Send();
+    }
+
+    private static void SendCraftingView(Player player, int token, ulong knownHash)
+    {
+        var sources = StorageCrafting.Sources(player);
+        ulong hash = StorageCrafting.Hash(sources);
+        if (hash == knownHash) {
+            var unchanged = New(Packet.CraftingUnchanged); unchanged.Write(token); unchanged.Send(player.whoAmI); return;
+        }
+        var start = New(Packet.CraftingStart); start.Write(token); start.Write(hash); start.Write(sources.Count); start.Send(player.whoAmI);
+        foreach (var source in sources) {
+            var slot = New(Packet.CraftingSlot); slot.Write(token);
+            slot.Write(source.Position.X); slot.Write(source.Position.Y); slot.Write(source.Revision); slot.Write((byte)source.Slot);
+            ItemIO.Send(source.Item, slot, true, true); slot.Send(player.whoAmI);
+        }
+        var end = New(Packet.CraftingEnd); end.Write(token); end.Send(player.whoAmI);
+    }
+
     public static void Handle(BinaryReader reader, int whoAmI)
     {
         try {
@@ -107,6 +130,8 @@ public static class StorageNetwork
                         SendView(player, new Point16(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt32()); break;
                     case Packet.Stock:
                         SendStock(player, reader.ReadInt32()); break;
+                    case Packet.CraftingView:
+                        SendCraftingView(player, reader.ReadInt32(), reader.ReadUInt64()); break;
                 }
             }
             else if (Main.netMode == NetmodeID.MultiplayerClient) {
@@ -117,6 +142,13 @@ public static class StorageNetwork
                     case Packet.ViewEnd: StorageUI.EndView(reader.ReadInt32()); break;
                     case Packet.StockResult: StorageUI.SetStock(reader.ReadInt32(), reader.ReadInt64(), reader.ReadInt32()); break;
                     case Packet.Notice: StorageUI.Status = Categories.Text(reader.ReadString()); break;
+                    case Packet.CraftingStart: Main.LocalPlayer.GetModPlayer<StorageCraftingPlayer>().BeginSnapshot(reader.ReadInt32(), reader.ReadUInt64(), reader.ReadInt32()); break;
+                    case Packet.CraftingSlot:
+                        int token = reader.ReadInt32();
+                        var source = new CraftingSource(new Point16(reader.ReadInt16(), reader.ReadInt16()), reader.ReadInt32(), reader.ReadByte(), ItemIO.Receive(reader, true, true));
+                        Main.LocalPlayer.GetModPlayer<StorageCraftingPlayer>().SnapshotSlot(token, source); break;
+                    case Packet.CraftingEnd: Main.LocalPlayer.GetModPlayer<StorageCraftingPlayer>().EndSnapshot(reader.ReadInt32()); break;
+                    case Packet.CraftingUnchanged: Main.LocalPlayer.GetModPlayer<StorageCraftingPlayer>().SnapshotUnchanged(reader.ReadInt32()); break;
                 }
             }
         }

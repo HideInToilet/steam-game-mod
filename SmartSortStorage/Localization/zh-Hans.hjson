@@ -57,6 +57,7 @@ Mods: {
 		}
 
 		UI: {
+			CraftingChanged: 箱内材料已变化。已取出的材料已返还，请重试制作。
 			LootAll: 全部取出
 			DepositAll: 全部存入
 			QuickStack: 快速堆叠
