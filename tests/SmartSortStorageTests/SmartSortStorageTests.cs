@@ -216,6 +216,7 @@ public sealed class Verification : ModSystem
             Check("Server refuses another owner's withdrawal", otherWithdrawal.Status == "NotOwner" && otherWithdrawal.Returned.IsAir && placed.Items[0].stack == 5);
             VerifyChestActions(player, placed);
             VerifyCrafting(player, placed);
+            SecurityRegression.VerifyStorage(player, placed, Check);
             log.Add($"RESULT: {passed} passed, 0 failed");
             File.WriteAllLines(Path.Combine(Program.SavePath, "verification.txt"), log);
             Console.WriteLine($"SMART_SORT_TESTS_PASS {passed}");
@@ -316,62 +317,7 @@ public sealed class Verification : ModSystem
         Check("Server rejects distant crafting withdrawals", StorageWorld.Process(player, request).Status == "OutOfRange");
         player.position = new Vector2(1600, 1600);
 
-        Main.netMode = NetmodeID.MultiplayerClient;
-        crafting.OnEnterWorld();
-        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
-        int token = (int)typeof(StorageCraftingPlayer).GetField("token", flags).GetValue(crafting);
-        crafting.BeginSnapshot(token, 123, 2);
-        crafting.SnapshotSlot(token, new CraftingSource(chest.Position, chest.Revision, 41, new Item(ItemID.StoneBlock, 4)));
-        crafting.SnapshotSlot(token, new CraftingSource(chest.Position, chest.Revision, 119, new Item(ItemID.DirtBlock, 8)));
-        crafting.EndSnapshot(token);
-        Check("Remote snapshots make the recipe visible", Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(craftingRecipe.RecipeIndex));
-        Main.CraftItem(craftingRecipe);
-        Check("A multiplayer craft waits for confirmed material withdrawals", Main.mouseItem.IsAir && crafting.IsBusy && state.CraftingItems.Count == 0);
-        var queue = (Queue<CraftingWithdrawal>)typeof(StorageCraftingPlayer).GetField("withdrawals", flags).GetValue(crafting);
-        Check("The craft requests the two required material stacks", queue.Count == 2 && queue.Sum(w => w.Amount) == 5);
-        int initialRevision = chest.Revision;
-        while (queue.TryDequeue(out var withdrawal)) {
-            request = new TransferRequest { Sequence = state.NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.CraftingWithdraw,
-                Position = withdrawal.Position, Slot = withdrawal.Slot, Revision = withdrawal.Revision, Amount = withdrawal.Amount };
-            state.Pending = request;
-            Main.netMode = NetmodeID.Server; receipt = StorageWorld.Process(player, request);
-            Main.netMode = NetmodeID.MultiplayerClient; state.Complete(receipt);
-            Check("Confirmed crafting material is staged before producing output", !receipt.Returned.IsAir && Main.mouseItem.IsAir);
-        }
-        Check("Multiple withdrawals advance the same chest revision", chest.Revision == initialRevision + 2 && state.CraftingItems.Sum(i => i.stack) == 5);
-        typeof(StorageCraftingPlayer).GetMethod("Advance", flags).Invoke(crafting, null);
-        Check("Confirmed materials produce one item through the real crafting entry point", Main.mouseItem.type == ItemID.GrayBrick && Main.mouseItem.stack == 1 && state.CraftingItems.Count == 0 && !crafting.IsBusy);
-        Check("Crafting consumes only the requested stored materials", chest.Items[41].stack == 1 && chest.Items[119].stack == 6);
-        Main.mouseItem = new Item();
-        state.CraftingItems.Add(Tagged("recovered", 2));
-        crafting.OnEnterWorld();
-        typeof(StorageCraftingPlayer).GetMethod("ReleaseItems", flags).Invoke(crafting, null);
-        Check("Re-entering a world returns staged materials without crafting an item", state.CraftingItems.Count == 0 && Main.mouseItem.IsAir && player.inventory.Any(i => i.ModItem is TaggedMaterial tagged && tagged.Tag == "recovered" && i.stack == 2));
-        for (int i = 0; i < 50; i++) player.inventory[i] = new Item(ItemID.ClayBlock, 9999);
-        chest.Items[41] = new Item(ItemID.StoneBlock, 4); chest.Items[119] = new Item(ItemID.DirtBlock, 8); chest.Changed();
-        token = (int)typeof(StorageCraftingPlayer).GetField("token", flags).GetValue(crafting);
-        crafting.BeginSnapshot(token, 456, 2);
-        crafting.SnapshotSlot(token, new CraftingSource(chest.Position, chest.Revision, 41, chest.Items[41].Clone()));
-        crafting.SnapshotSlot(token, new CraftingSource(chest.Position, chest.Revision, 119, chest.Items[119].Clone()));
-        crafting.EndSnapshot(token);
-        Main.CraftItem(craftingRecipe);
-        Check("A full inventory can still begin crafting from sorting chests", crafting.IsBusy && Main.mouseItem.IsAir);
-        var firstWithdrawal = queue.Dequeue();
-        request = new TransferRequest { Sequence = state.NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.CraftingWithdraw,
-            Position = firstWithdrawal.Position, Slot = firstWithdrawal.Slot, Revision = firstWithdrawal.Revision, Amount = firstWithdrawal.Amount };
-        state.Pending = request;
-        Main.netMode = NetmodeID.Server; receipt = StorageWorld.Process(player, request);
-        Main.netMode = NetmodeID.MultiplayerClient; state.Complete(receipt);
-        var lastWithdrawal = queue.Dequeue();
-        request = new TransferRequest { Sequence = state.NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.CraftingWithdraw,
-            Position = lastWithdrawal.Position, Slot = lastWithdrawal.Slot, Revision = lastWithdrawal.Revision, Amount = lastWithdrawal.Amount };
-        state.Pending = request;
-        Main.playerInventory = false; crafting.PostUpdate();
-        Check("Closing inventory cancels crafting and preserves staged items in a full inventory", !crafting.IsBusy && Main.mouseItem.IsAir && state.Returns.Sum(i => i.stack) == 3 && state.Pending == request);
-        Main.netMode = NetmodeID.Server; receipt = StorageWorld.Process(player, request);
-        Main.netMode = NetmodeID.MultiplayerClient; state.Complete(receipt); state.Complete(receipt);
-        Check("A late receipt after cancellation returns materials exactly once", state.Pending == null && state.Returns.Sum(i => i.stack) == 5 && Main.mouseItem.IsAir);
-        Main.netMode = NetmodeID.SinglePlayer;
+        SecurityRegression.VerifyCrafting(player, chest, craftingRecipe, nearby, Check);
     }
 
     private void VerifyChestActions(Player player, SortingChestEntity chest)

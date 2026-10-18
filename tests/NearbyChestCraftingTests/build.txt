@@ -1,0 +1,5 @@
+displayName = Nearby Chest Crafting Verification
+author = liylei
+version = 0.1.0
+modReferences = NearbyChestCrafting
+side = Server

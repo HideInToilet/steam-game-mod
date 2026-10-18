@@ -14,6 +14,10 @@ public sealed class StoragePlayer : ModPlayer
 {
     public string OwnerId = Guid.NewGuid().ToString("N");
     public string NetworkOwner = "";
+    public string OwnerSecret = StorageIdentity.NewSecret();
+    public bool Authenticated;
+    public int ExternalCraftStatus;
+    public bool Ready => Main.netMode != NetmodeID.MultiplayerClient || Authenticated;
     public StorageCategory SelectedCategory = StorageCategory.Materials;
     public long NextSequence = 1;
     public TransferRequest Pending;
@@ -24,6 +28,7 @@ public sealed class StoragePlayer : ModPlayer
     public override void SaveData(TagCompound tag)
     {
         tag["owner"] = OwnerId;
+        tag["ownerSecret"] = OwnerSecret;
         tag["category"] = (int)SelectedCategory;
         tag["next"] = NextSequence;
         if (Pending != null) tag["pending"] = Pending.Save();
@@ -33,6 +38,7 @@ public sealed class StoragePlayer : ModPlayer
     public override void LoadData(TagCompound tag)
     {
         if (Guid.TryParse(tag.GetString("owner"), out var owner)) OwnerId = owner.ToString("N");
+        if (tag.GetString("ownerSecret").Length == 64) OwnerSecret = tag.GetString("ownerSecret");
         SelectedCategory = (StorageCategory)tag.GetInt("category");
         if (!Categories.Valid(SelectedCategory)) SelectedCategory = StorageCategory.Materials;
         NextSequence = Math.Max(1, tag.GetLong("next"));
@@ -46,16 +52,18 @@ public sealed class StoragePlayer : ModPlayer
     public override void OnEnterWorld()
     {
         retryTimer = 0;
+        Authenticated = false; ExternalCraftStatus = 0;
+        if (Main.netMode == NetmodeID.SinglePlayer) ModContent.GetInstance<StorageIdentity>().Authenticate(Player, OwnerId, OwnerSecret, true);
         StorageUI.Close();
         if (Player.whoAmI == Main.myPlayer) StorageNetwork.Hello();
     }
 
-    public override void PlayerDisconnect() => NetworkOwner = "";
+    public override void PlayerDisconnect() { NetworkOwner = ""; ModContent.GetInstance<StorageIdentity>().Claims.Remove(Player.whoAmI); }
 
     public override void PostUpdate()
     {
         if (Player.whoAmI != Main.myPlayer || Main.gameMenu) return;
-        if (Pending != null && Pending.World == StorageWorld.WorldKey && retryTimer-- <= 0) {
+        if (Pending != null && Ready && Pending.World == StorageWorld.WorldKey && retryTimer-- <= 0) {
             retryTimer = 180;
             StorageNetwork.SendTransfer(Pending);
         }
@@ -64,7 +72,8 @@ public sealed class StoragePlayer : ModPlayer
 
     public bool BeginDeposit(ref Item source, bool remote, bool toInventory = false, bool existingOnly = false)
     {
-        if (Pending != null || source.IsAir || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return false;
+        if (!Ready) { StorageNetwork.Hello(); return false; }
+        if (Pending != null || source.IsAir || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy || StorageCrafting.ExternalBusy) return false;
         var request = new TransferRequest {
             Sequence = NextSequence++, World = StorageWorld.WorldKey,
             Kind = remote ? TransferKind.RemoteDeposit : TransferKind.ChestDeposit,
@@ -81,7 +90,7 @@ public sealed class StoragePlayer : ModPlayer
 
     public void BeginWithdraw(int slot, int revision, int amount = 0, bool toInventory = false, bool existingOnly = false)
     {
-        if (Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return;
+        if (!Ready || Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy || StorageCrafting.ExternalBusy) return;
         Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Withdraw, Position = StorageUI.Position, Slot = slot, Revision = revision, Amount = amount, ToInventory = toInventory, ExistingOnly = existingOnly };
         retryTimer = 180;
         StorageNetwork.SendTransfer(Pending);
@@ -89,7 +98,7 @@ public sealed class StoragePlayer : ModPlayer
 
     public void BeginSort(int revision)
     {
-        if (Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy) return;
+        if (!Ready || Pending != null || Returns.Count > 0 || Player.GetModPlayer<StorageCraftingPlayer>().IsBusy || StorageCrafting.ExternalBusy) return;
         Pending = new TransferRequest { Sequence = NextSequence++, World = StorageWorld.WorldKey, Kind = TransferKind.Sort, Position = StorageUI.Position, Revision = revision };
         retryTimer = 180;
         StorageNetwork.SendTransfer(Pending);
@@ -97,11 +106,17 @@ public sealed class StoragePlayer : ModPlayer
 
     public void Complete(TransferReceipt receipt)
     {
-        if (Pending == null || receipt.Sequence != Pending.Sequence || Pending.World != StorageWorld.WorldKey) return;
+        if (Pending == null || receipt.Sequence != Pending.Sequence || receipt.Operation != Pending.Operation || Pending.World != StorageWorld.WorldKey) return;
+        if (receipt.Status == "LegacyPending") { StorageUI.Status = Categories.Text("LegacyPending"); return; }
         if (Pending.Kind == TransferKind.CraftingWithdraw) {
             var request = Pending;
             if (!receipt.Returned.IsAir) CraftingItems.Add(receipt.Returned.Clone());
             Pending = null;
+            if (ExternalCraftStatus == 1 && StorageCrafting.ExternalBusy) {
+                ExternalCraftStatus = receipt.Status == "Withdrawn" && receipt.Moved == request.Amount ? 2 : 3;
+                Player.GetModPlayer<StorageCraftingPlayer>().StorageChanged();
+                return;
+            }
             Player.GetModPlayer<StorageCraftingPlayer>().Transferred(request, receipt);
             return;
         }

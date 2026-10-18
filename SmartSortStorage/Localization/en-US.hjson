@@ -57,6 +57,9 @@ Mods: {
 		}
 
 		UI: {
+			OwnerRecovery: Ownership verification required. The host can confirm your character with /storageowner (server console: storageowner).
+			LegacyPending: A saved legacy transfer needs reconciliation with /storagepending. Its escrow remains safely saved.
+			Recovered: Saved transfer reconciled.
 			CraftingChanged: Storage changed. Retrieved materials were returned; try crafting again.
 			LootAll: Loot All
 			DepositAll: Deposit All

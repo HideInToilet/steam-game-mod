@@ -5,7 +5,7 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## Smart Sort Storage / 智能分类仓储
 
 - 源码与使用说明：[SmartSortStorage](SmartSortStorage/)
-- 版本：0.1.4
+- 版本：0.1.5
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443)
 - 平台：Terraria 1.4.4.9 / tModLoader v2026.08.3.0
 
@@ -16,13 +16,13 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## Nearby Chest Crafting / 附近箱子制作
 
 - 源码：[NearbyChestCrafting](NearbyChestCrafting/)
-- 版本：1.1.2
+- 版本：1.1.3
 - 平台：Terraria / tModLoader 1.4.4
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)
 
 在附近未上锁的世界箱子中直接取用材料制作物品。默认搜索范围为 36 格，可配置为 8～100 格，支持单人和多人游戏。
 
-推荐同时订阅 [智能分类仓储](https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443) 和 [附近箱子制作](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)：从智能分类仓储 0.1.4 / 附近箱子制作 1.1.2 起，范围内自己的分类箱全部120格可直接提供制作材料。两个模组也可独立使用。
+推荐同时订阅 [智能分类仓储](https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443) 和 [附近箱子制作](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)：使用智能分类仓储 0.1.5 / 附近箱子制作 1.1.3，范围内自己的分类箱全部120格可直接提供制作材料。两个模组也可独立使用。
 
 ### 构建与发布
 

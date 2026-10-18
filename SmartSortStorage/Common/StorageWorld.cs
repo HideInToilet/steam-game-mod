@@ -15,12 +15,20 @@ public sealed class StorageWorld : ModSystem
 {
     public static string WorldKey => Main.ActiveWorldFileData.UniqueId.ToString("N");
     public readonly Dictionary<string, TransferReceipt> Receipts = new();
-    public override void ClearWorld() { Receipts.Clear(); StorageUI.Close(); }
-    public override void SaveWorldData(TagCompound tag) => tag["receipts"] = Receipts.Select(p => new TagCompound { ["owner"] = p.Key, ["receipt"] = p.Value.Save() }).ToList();
+    public readonly Dictionary<string, TransferReceipt> Transactions = new();
+    public readonly Dictionary<int, TransferRequest> LegacyPending = new();
+    public override void ClearWorld() { Receipts.Clear(); Transactions.Clear(); LegacyPending.Clear(); StorageUI.Close(); }
+    public override void SaveWorldData(TagCompound tag) {
+        tag["receipts"] = Receipts.Select(p => new TagCompound { ["owner"] = p.Key, ["receipt"] = p.Value.Save() }).ToList();
+        tag["transactions"] = Transactions.Select(p => new TagCompound { ["key"] = p.Key, ["receipt"] = p.Value.Save() }).ToList();
+    }
     public override void LoadWorldData(TagCompound tag)
     {
         Receipts.Clear();
+        Transactions.Clear();
+        LegacyPending.Clear();
         foreach (var entry in tag.GetList<TagCompound>("receipts")) Receipts[entry.GetString("owner")] = TransferReceipt.Load(entry.GetCompound("receipt"));
+        foreach (var entry in tag.GetList<TagCompound>("transactions")) Transactions[entry.GetString("key")] = TransferReceipt.Load(entry.GetCompound("receipt"));
     }
 
     // A player has only one outstanding operation. Keeping its latest receipt makes
@@ -53,8 +61,37 @@ public sealed class StorageWorld : ModSystem
         var state = player.GetModPlayer<StoragePlayer>();
         string owner = Main.netMode == NetmodeID.Server ? state.NetworkOwner : state.OwnerId;
         if (string.IsNullOrEmpty(owner) || request.World != WorldKey || request.Sequence <= 0)
-            return new TransferReceipt { Sequence = request.Sequence, Status = "WrongWorld", Returned = request.Item.Clone() };
-        return ModContent.GetInstance<StorageWorld>().Once(owner, request.Sequence, () => Execute(player, owner, request));
+            return new TransferReceipt { Operation = request.Operation, Sequence = request.Sequence, Status = "WrongWorld", Returned = request.Item.Clone() };
+        var world = ModContent.GetInstance<StorageWorld>();
+        if (request.Operation.Length == 0) {
+            if (world.Transactions.TryGetValue("legacy:" + owner + ":" + request.Sequence, out var resolved)) return resolved;
+            // Only an exact legacy receipt is safe to replay. Preserve ambiguous old escrow.
+            if (!world.Receipts.TryGetValue(owner, out var old) || old.Sequence <= request.Sequence)
+                return world.Once(owner, request.Sequence, () => Execute(player, owner, request));
+            world.LegacyPending[player.whoAmI] = request;
+            return new TransferReceipt { Sequence = request.Sequence, Status = "LegacyPending" };
+        }
+        if (!Guid.TryParseExact(request.Operation, "N", out _))
+            return new TransferReceipt { Operation = request.Operation, Sequence = request.Sequence, Status = "Unavailable", Returned = request.Item.Clone() };
+        string key = owner + ":" + request.Operation + ":" + request.Sequence;
+        if (world.Transactions.TryGetValue(key, out var saved)) return saved;
+        var result = Execute(player, owner, request);
+        result.Operation = request.Operation; result.Sequence = request.Sequence;
+        world.Transactions[key] = result;
+        return result;
+    }
+
+    public bool ResolveLegacy(Player player, bool returnEscrow) {
+        if (!LegacyPending.TryGetValue(player.whoAmI, out var request)) return false;
+        string owner = Main.netMode == NetmodeID.Server ? player.GetModPlayer<StoragePlayer>().NetworkOwner : player.GetModPlayer<StoragePlayer>().OwnerId;
+        if (owner.Length == 0 || request.World != WorldKey) return false;
+        string key = "legacy:" + owner + ":" + request.Sequence;
+        if (!Transactions.TryGetValue(key, out var receipt)) {
+            receipt = new TransferReceipt { Sequence = request.Sequence, Status = "Recovered",
+                Returned = returnEscrow && request.Kind is TransferKind.ChestDeposit or TransferKind.RemoteDeposit ? request.Item.Clone() : new Item() };
+            Transactions[key] = receipt;
+        }
+        LegacyPending.Remove(player.whoAmI); StorageNetwork.DeliverReceipt(player, receipt); return true;
     }
 
     private static TransferReceipt Execute(Player player, string owner, TransferRequest request)

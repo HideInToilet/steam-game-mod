@@ -1,3 +1,12 @@
+v0.1.5
+New transfers use persistent unique transaction identifiers, preserving new deposits when a character backup has an older sequence than the world.
+Sorting-chest ownership now uses a private character credential. Existing chest contents and ownership records are preserved; single-player migration is automatic, and multiplayer hosts can confirm existing owners with /storageowner.
+Saved legacy transfers retain their escrow and support host reconciliation with /storagepending.
+Nearby Chest Crafting 1.1.3 coordinates confirmed material withdrawals from ordinary and sorting chests before producing a crafted item.
+新交易使用持久化独立标识，修复恢复旧角色备份后新存入物品丢失的问题。
+箱子归属增加独立角色凭证，保留原箱子和全部物品。单人自动迁移，旧联机世界由服主使用 /storageowner 确认归属；旧版待确认交易可使用 /storagepending 核对。
+搭配附近箱子制作 1.1.3，普通箱子与分类箱材料均在服务器确认取料后完成制作。
+
 v0.1.4
 Optional Nearby Chest Crafting 1.1.2+ integration: craft from all 120 slots of your nearby sorting chests using the configured crafting range.
 Multiplayer sorting-chest materials are retrieved and confirmed before crafting; interrupted crafts return retrieved materials to the player.

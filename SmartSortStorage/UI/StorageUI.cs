@@ -165,7 +165,7 @@ public sealed class StorageUI : ModSystem
 
     private static void StartAction(ChestAction action)
     {
-        if (!viewReady || State.Pending != null || State.Returns.Count > 0 || !Main.mouseItem.IsAir) return;
+        if (!State.Ready || StorageCrafting.ExternalBusy || !viewReady || State.Pending != null || State.Returns.Count > 0 || !Main.mouseItem.IsAir) return;
         bulkAction = action;
         bulkSlot = action == ChestAction.DepositAll ? 10 : 0;
         Status = "";
@@ -299,7 +299,7 @@ public sealed class StorageUI : ModSystem
         page = Math.Min(page, pages - 1);
         if (pages > 1) for (int p = 0; p < pages; p++) if (Button(PageBounds(box, p), (p + 1).ToString(), true, page == p)) page = p;
         Text(Categories.Text("Capacity", occupied, capacity), box.X + 150, box.Y + 224, Color.LightGray, .7f);
-        bool available = viewReady && State.Pending == null && State.Returns.Count == 0 && bulkAction == ChestAction.None && Main.mouseItem.IsAir;
+        bool available = State.Ready && !StorageCrafting.ExternalBusy && viewReady && State.Pending == null && State.Returns.Count == 0 && bulkAction == ChestAction.None && Main.mouseItem.IsAir;
         string[] labels = { "LootAll", "DepositAll", "QuickStack", "Restock", "SortItems", "ChangeCategory" };
         for (int action = 0; action < labels.Length; action++) {
             bool enabled = available && (action != 5 || occupied == 0);

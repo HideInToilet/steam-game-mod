@@ -16,6 +16,9 @@ public sealed record CraftingWithdrawal(Point16 Position, int Revision, int Slot
 
 public static class StorageCrafting
 {
+    public static bool ExternalCoordinator => ModLoader.TryGetMod("NearbyChestCrafting", out var mod) && mod.Version >= new Version(1, 1, 3);
+    public static bool ExternalBusy => ExternalCoordinator && ModLoader.GetMod("NearbyChestCrafting").Call("CraftingBusy") is true;
+    public static bool ExternalPreviews => !ExternalCoordinator || ModLoader.GetMod("NearbyChestCrafting").Call("CraftingPreviews") is true;
     public static int Range => ModLoader.TryGetMod("NearbyChestCrafting", out var mod)
         && mod.Version >= new Version(1, 1, 2) && mod.Call("GetCraftingRange") is int range
         ? Math.Clamp(range, 0, 100) : 0;
@@ -87,7 +90,7 @@ public sealed class StorageCraftingSystem : ModSystem
     private static void CraftItem(On_Main.orig_CraftItem orig, Recipe recipe)
     {
         var crafting = Main.LocalPlayer.GetModPlayer<StorageCraftingPlayer>();
-        if (Main.netMode == NetmodeID.MultiplayerClient && StorageCrafting.Range > 0 && !crafting.Completing) {
+        if (Main.netMode == NetmodeID.MultiplayerClient && StorageCrafting.Range > 0 && !StorageCrafting.ExternalCoordinator && !crafting.Completing) {
             crafting.Begin(recipe);
             return;
         }
@@ -118,7 +121,7 @@ public sealed class StorageCraftingPlayer : ModPlayer
         if (Main.gameMenu || Player.whoAmI != Main.myPlayer || StorageCrafting.Range == 0) return null;
         if (Main.netMode == NetmodeID.MultiplayerClient) {
             var items = State.CraftingItems.Where(i => !i.IsAir).ToList();
-            if (previews && recipe == null && State.Pending == null)
+            if (previews && StorageCrafting.ExternalPreviews && recipe == null && State.Pending == null && State.Ready)
                 items.AddRange(UsableRemote().Select(s => s.Item.Clone()));
             return items;
         }
@@ -144,12 +147,12 @@ public sealed class StorageCraftingPlayer : ModPlayer
             else if (State.Pending == null) Advance();
             return;
         }
-        if (State.Pending == null) ReleaseItems();
+        if (State.Pending == null && !StorageCrafting.ExternalBusy) ReleaseItems();
         if (awaitingSnapshot && --snapshotTimeout <= 0) awaitingSnapshot = false;
         if (timer-- > 0) return;
         timer = 15;
         if (Main.netMode == NetmodeID.MultiplayerClient) {
-            if (!awaitingSnapshot && State.Pending == null && StorageCrafting.Range > 0) {
+            if (!awaitingSnapshot && State.Pending == null && State.Ready && StorageCrafting.Range > 0) {
                 awaitingSnapshot = true; snapshotTimeout = 180;
                 StorageNetwork.CraftingView(++token, hash);
             }
@@ -162,6 +165,18 @@ public sealed class StorageCraftingPlayer : ModPlayer
 
     private List<CraftingSource> UsableRemote() => remote
         .Where(s => !s.Item.IsAir && StorageCrafting.InRange(Player, s.Position, StorageCrafting.Range)).ToList();
+
+    public List<(Point16 Position, int Revision, int Slot, Item Item)> TransactionalSources() => State.Ready
+        ? UsableRemote().Select(s => (s.Position, s.Revision, s.Slot, s.Item.Clone())).ToList() : new();
+    public bool BeginExternalWithdrawal(Point16 position, int revision, int slot, int amount) {
+        if (!State.Ready || State.Pending != null || !StorageCrafting.ExternalBusy || amount <= 0) return false;
+        State.ExternalCraftStatus = 1;
+        State.Pending = new TransferRequest { Sequence = State.NextSequence++, World = StorageWorld.WorldKey,
+            Kind = TransferKind.CraftingWithdraw, Position = position, Revision = revision, Slot = slot, Amount = amount };
+        StorageNetwork.SendTransfer(State.Pending);
+        return true;
+    }
+    public void ReleaseExternal() { State.ExternalCraftStatus = 0; ReleaseItems(); StorageChanged(); }
 
     private IEnumerable<Item> HeldMaterials()
     {

@@ -1,3 +1,11 @@
+1.1.3
+Multiplayer crafting now waits for confirmed material withdrawals before producing an item. A stale or rejected material request leaves the craft uncompleted and preserves available chest materials.
+Pending requests and retrieved materials survive saving; cancellation and late replies return materials to inventory or a saved recovery queue.
+Supports combined ordinary-chest and Smart Sort Storage 0.1.5 material sources with recipe groups and configured crafting range.
+联机制作改为先确认取料再生成产物，材料快照过期或服务器拒绝请求时不会免费生成物品。
+待确认请求和已取材料随角色保存；取消操作或收到延迟回执时返还材料，背包满时保留待领取物品。
+支持配方组，以及普通箱子与智能分类仓储 0.1.5 分类箱混合提供材料。
+
 1.1.2
 Added an optional integration API for Smart Sort Storage 0.1.4+: owned sorting chests supply materials from all 120 slots within the configured range.
 Added bilingual companion-mod recommendations and Workshop links.

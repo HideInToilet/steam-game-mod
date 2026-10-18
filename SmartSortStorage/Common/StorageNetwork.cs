@@ -11,7 +11,7 @@ using SmartSortStorage.UI;
 
 namespace SmartSortStorage.Common;
 
-internal enum Packet : byte { Hello, Configure, Transfer, Receipt, View, ViewStart, ViewSlot, ViewEnd, Stock, StockResult, Notice, CraftingView, CraftingStart, CraftingSlot, CraftingEnd, CraftingUnchanged }
+internal enum Packet : byte { Hello, Configure, Transfer, Receipt, View, ViewStart, ViewSlot, ViewEnd, Stock, StockResult, Notice, CraftingView, CraftingStart, CraftingSlot, CraftingEnd, CraftingUnchanged, Identity }
 
 public static class StorageNetwork
 {
@@ -20,7 +20,16 @@ public static class StorageNetwork
     public static void Hello()
     {
         if (Main.netMode != NetmodeID.MultiplayerClient) return;
-        var packet = New(Packet.Hello); packet.Write(Main.LocalPlayer.GetModPlayer<StoragePlayer>().OwnerId); packet.Send();
+        var state = Main.LocalPlayer.GetModPlayer<StoragePlayer>();
+        var packet = New(Packet.Hello); packet.Write(state.OwnerId); packet.Write(state.OwnerSecret); packet.Send();
+    }
+    public static void IdentityResult(Player player, bool accepted) {
+        if (Main.netMode != NetmodeID.Server) { player.GetModPlayer<StoragePlayer>().Authenticated = accepted; return; }
+        var packet = New(Packet.Identity); packet.Write(accepted); packet.Send(player.whoAmI);
+    }
+    public static void DeliverReceipt(Player player, TransferReceipt receipt) {
+        if (Main.netMode != NetmodeID.Server) { player.GetModPlayer<StoragePlayer>().Complete(receipt); return; }
+        var packet = New(Packet.Receipt); receipt.Write(packet); packet.Send(player.whoAmI);
     }
     public static void Configure(Point16 position, StorageCategory category)
     {
@@ -118,7 +127,8 @@ public static class StorageNetwork
                 switch (kind) {
                     case Packet.Hello:
                         string id = reader.ReadString();
-                        if (Guid.TryParse(id, out var guid) && (state.NetworkOwner.Length == 0 || state.NetworkOwner == guid.ToString("N"))) state.NetworkOwner = guid.ToString("N");
+                        bool accepted = ModContent.GetInstance<StorageIdentity>().Authenticate(player, id, reader.ReadString());
+                        IdentityResult(player, accepted);
                         break;
                     case Packet.Configure:
                         ConfigureServer(player, new Point16(reader.ReadInt16(), reader.ReadInt16()), (StorageCategory)reader.ReadByte()); break;
@@ -136,6 +146,10 @@ public static class StorageNetwork
             }
             else if (Main.netMode == NetmodeID.MultiplayerClient) {
                 switch (kind) {
+                    case Packet.Identity:
+                        Main.LocalPlayer.GetModPlayer<StoragePlayer>().Authenticated = reader.ReadBoolean();
+                        if (!Main.LocalPlayer.GetModPlayer<StoragePlayer>().Authenticated) StorageUI.Status = Categories.Text("OwnerRecovery");
+                        break;
                     case Packet.Receipt: Main.LocalPlayer.GetModPlayer<StoragePlayer>().Complete(TransferReceipt.Read(reader)); break;
                     case Packet.ViewStart: StorageUI.BeginView(reader.ReadInt32(), (StorageCategory)reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32()); break;
                     case Packet.ViewSlot: StorageUI.ViewSlot(reader.ReadInt32(), reader.ReadByte(), ItemIO.Receive(reader, true, true)); break;

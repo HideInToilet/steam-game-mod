@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$TmlPath,
     [string]$OutputRoot,
-    [switch]$WithNearbyCrafting
+    [switch]$WithNearbyCrafting,
+    [switch]$NearbyOnly
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
@@ -17,13 +18,16 @@ New-Item -ItemType Directory -Force -Path $runtime, (Join-Path $saves 'Mods') | 
 
 Push-Location $tmlRoot
 try {
-    if ($WithNearbyCrafting) {
+    if ($WithNearbyCrafting -or $NearbyOnly) {
         & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'NearbyChestCrafting') -tmlsavedirectory $saves
         if ($LASTEXITCODE -ne 0) { throw 'NearbyChestCrafting failed to compile.' }
     }
-    & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'SmartSortStorage') -tmlsavedirectory $saves
-    if ($LASTEXITCODE -ne 0) { throw 'SmartSortStorage failed to compile.' }
-    & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'tests\SmartSortStorageTests') -tmlsavedirectory $saves
+    if (-not $NearbyOnly) {
+        & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot 'SmartSortStorage') -tmlsavedirectory $saves
+        if ($LASTEXITCODE -ne 0) { throw 'SmartSortStorage failed to compile.' }
+    }
+    $testMod = if ($NearbyOnly) { 'tests\NearbyChestCraftingTests' } else { 'tests\SmartSortStorageTests' }
+    & $dotnet 'tModLoader.dll' -server -build (Join-Path $repoRoot $testMod) -tmlsavedirectory $saves
     if ($LASTEXITCODE -ne 0) { throw 'The verification mod failed to compile.' }
 }
 finally { Pop-Location }
@@ -39,6 +43,7 @@ foreach ($directory in @('Libraries', 'Content')) {
 }
 $enabledMods = @('SmartSortStorage', 'SmartSortStorageTests')
 if ($WithNearbyCrafting) { $enabledMods += 'NearbyChestCrafting' }
+if ($NearbyOnly) { $enabledMods = @('NearbyChestCrafting','NearbyChestCraftingTests') }
 Set-Content -LiteralPath (Join-Path $saves 'Mods\enabled.json') -Value (ConvertTo-Json -InputObject $enabledMods -Compress) -Encoding UTF8
 Push-Location $runtime
 try {

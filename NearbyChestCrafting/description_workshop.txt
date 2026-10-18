@@ -31,7 +31,10 @@ The host/server and joining players should enable the same mod version. tModLoad
 [h2]Recommended companion / 推荐搭配[/h2]
 [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3820089443]Smart Sort Storage / 智能分类仓储[/url]
 Add category-restricted chests with 120 slots, automatic category names, and a Portable Transfer Chest that sends items to your matching chests at home.
-With Nearby Chest Crafting 1.1.2+ and Smart Sort Storage 0.1.4+, all three pages of your nearby sorting chests supply crafting materials. The configured crafting range applies, and only sorting chests owned by your character are used. Both mods also work on their own.
+With Nearby Chest Crafting 1.1.3+ and Smart Sort Storage 0.1.5+, all three pages of your nearby sorting chests supply crafting materials. The configured crafting range applies, and only sorting chests owned by your character are used. Both mods also work on their own.
 
 提供默认120格的分类箱、自动分类命名，以及可将物品送回家中对应分类箱的随身中转箱。
-同时启用附近箱子制作 1.1.2+ 和智能分类仓储 0.1.4+，附近自己的分类箱也会提供制作材料，三页全部生效，沿用本模组设置的制作范围。两个模组也可各自独立使用。
+同时启用附近箱子制作 1.1.3+ 和智能分类仓储 0.1.5+，附近自己的分类箱也会提供制作材料，三页全部生效，沿用本模组设置的制作范围。两个模组也可各自独立使用。
+
+Multiplayer crafting waits for server-confirmed materials before producing an item. Cancelled crafts return retrieved materials; if inventory is full, the saved recovery queue returns them when space becomes available. When using Smart Sort Storage, update it to 0.1.5 or later.
+联机制作会在服务器确认材料后生成物品。取消制作时返还已取材料；背包满时保存在角色待返还队列中，腾出空间后自动领取。搭配智能分类仓储时请更新至 0.1.5 或更新版本。

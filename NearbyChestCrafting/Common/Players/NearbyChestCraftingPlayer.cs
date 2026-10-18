@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -25,40 +26,14 @@ public sealed class NearbyChestCraftingPlayer : ModPlayer
 
 		if (config is null || !config.Enabled || Main.gameMenu || Player.whoAmI != Main.myPlayer)
 			return null;
+		if (Main.netMode == NetmodeID.MultiplayerClient)
+			return Player.GetModPlayer<ConfirmedCraftingPlayer>().Previews
+				? GetUsableRemoteMaterials(config.RangeInTiles).Select(s => s.Item.Clone()).ToList() : null;
 
-		List<NearbyChestSlot> sources = Main.netMode == NetmodeID.MultiplayerClient
-			? GetUsableRemoteMaterials(config.RangeInTiles)
-			: ChestScanner.FindMaterials(Player, config.RangeInTiles);
-		if (sources.Count == 0)
-			return null;
-
-		var materials = new List<Item>(sources.Count);
-		var startingStacks = new int[sources.Count];
-		var startingTypes = new int[sources.Count];
-		for (int index = 0; index < sources.Count; index++) {
-			NearbyChestSlot source = sources[index];
-			materials.Add(source.Item);
-			startingStacks[index] = source.Item.stack;
-			startingTypes[index] = source.Item.type;
-		}
-
-		if (Main.netMode == NetmodeID.MultiplayerClient) {
-			itemConsumedCallback = (item, index) => {
-				if ((uint)index >= (uint)sources.Count)
-					return;
-
-				int consumedAmount = startingStacks[index] - item.stack;
-				if (consumedAmount <= 0)
-					return;
-
-				NearbyChestSlot source = sources[index];
-				remoteSnapshotHash = ulong.MaxValue;
-				NearbyChestNetwork.SendConsumeRequest(source.ChestIndex, source.SlotIndex, startingTypes[index], consumedAmount);
-			};
-		}
-
-		return materials;
+		return ChestScanner.FindMaterials(Player, config.RangeInTiles).Select(s => s.Item).ToList();
 	}
+
+	internal List<NearbyChestSlot> RemoteSources() => GetUsableRemoteMaterials(NearbyChestCraftingConfig.Instance.RangeInTiles);
 
 	public override void OnEnterWorld()
 	{

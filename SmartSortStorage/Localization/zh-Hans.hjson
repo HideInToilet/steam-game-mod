@@ -57,6 +57,9 @@ Mods: {
 		}
 
 		UI: {
+			OwnerRecovery: 需要确认箱子归属。请服主使用 /storageowner 确认角色（服务器控制台使用 storageowner）。
+			LegacyPending: 有旧版交易需要使用 /storagepending 核对，暂存物品仍完整保存在角色中。
+			Recovered: 已核对旧版交易。
 			CraftingChanged: 箱内材料已变化。已取出的材料已返还，请重试制作。
 			LootAll: 全部取出
 			DepositAll: 全部存入
