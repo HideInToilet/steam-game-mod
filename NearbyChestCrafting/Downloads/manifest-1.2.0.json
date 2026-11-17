@@ -1,0 +1,27 @@
+{
+  "mod": "NearbyChestCrafting",
+  "version": "1.2.0",
+  "tModLoader": "2026.9.3.1",
+  "workshopId": "3792716757",
+  "binarySha256": "b99b7b5fc3b5c37dfe598938d1004c4cb6fd9656107ca10b981e2695928cba86",
+  "zipSha256": "025d66bea51d10ad49dce28855f68556bda74f7bd36eb41c59fc7fcc86675063",
+  "files": {
+    "build.txt": "0472f263f6af9020805655d72509f7793929958ed8545e470f6dfb7979b245d0",
+    "changelog.txt": "20f0b26108bbd37a650a6506d698a3706945c4b8dc75a1ee28daede5e898513f",
+    "Common/ChestScanner.cs": "dfb8591d2d497120464444c5b6ff811bd7a8614fed3e9818f080adfbb0789c2c",
+    "Common/Configs/NearbyChestCraftingConfig.cs": "b5e3b5eaf526173ff32b0dcaec0caf42faeb9603281a6e1a6759a04bc4ffe7e8",
+    "Common/CraftingTransfers.cs": "1069226e13c3ec812b610a505d8ac6d664217c9e84e5c7c933a0a18545b16e69",
+    "Common/MagicStorageBridge.cs": "69ebfc37995d368a7cf53a0facf34b90e2b32d64c68d6790dad3c369a054e799",
+    "Common/Networking/NearbyChestNetwork.cs": "adc44750165026124db19e15d0394486cf3962385cf7be421c7eb380c7cd1c2e",
+    "Common/Networking/NearbyChestPacketType.cs": "40d84b0eda7ba6478b857875fd40057a063516c052a76f31d7e0b7d571322b85",
+    "Common/Players/ConfirmedCraftingPlayer.cs": "c7010493d4d5702a15b4f40b1ece65133b79c89367940f940113085ad85800ce",
+    "Common/Players/NearbyChestCraftingPlayer.cs": "10c44b31a9640e2229455f886824dfd50871843f6b22b916547cd2484696e901",
+    "description.txt": "d5b002fdb96ce0cb10e3d4f4c29d22667dd1097c8c1d05a72d22e540fbba90e4",
+    "description_workshop.txt": "7593fdd4f865451424c2d67d629b7aebd5e724bc47d5c8bd4dbde15835d26b30",
+    "icon.png": "39daa0002df2d11ad999879c53c1e7ab6044c8dd263e32bf25ce32528f94f119",
+    "icon_workshop.png": "7dd887e6c8a2950943511fc7a4485090ae7ae8fe97a6b8c29fcc015b025f5386",
+    "Localization/en-US_Mods.NearbyChestCrafting.hjson": "90d404b48e16926124e847d1340eb1069ade5aaa35a8785e70ebe05d1d40f5ad",
+    "Localization/zh-Hans_Mods.NearbyChestCrafting.hjson": "f09bce8069a6136a8f094cf211f6d779fb78bde8a0e0c9951b1b1d16c33eeef2",
+    "NearbyChestCrafting.cs": "7d61cbc92b941c46979bb5879a45235ce1aa0d32d95f3e121a60dd80aebc4213"
+  }
+}

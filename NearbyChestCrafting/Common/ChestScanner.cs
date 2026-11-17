@@ -30,6 +30,7 @@ internal static class ChestScanner
 			}
 		}
 
+		result.AddRange(MagicStorageBridge.FindMaterials(player, rangeInTiles));
 		return result;
 	}
 

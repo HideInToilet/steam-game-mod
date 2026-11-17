@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using NearbyChestCrafting.Common.Configs;
 using NearbyChestCrafting.Common.Players;
 
@@ -20,6 +21,22 @@ internal static class NearbyChestNetwork
 	{
 		NearbyChestPacketType packetType = (NearbyChestPacketType)reader.ReadByte();
 		switch (packetType) {
+			case NearbyChestPacketType.MaterialRequest when Main.netMode == NetmodeID.Server:
+				string key = reader.ReadString();
+				var request = MaterialRequest.Read(reader);
+				if (!TryGetPlayer(whoAmI, out var requestingPlayer)) return;
+				var receipt = ModContent.GetInstance<CraftingTransfers>().Process(requestingPlayer, key, request);
+				SendMaterialReceipt(receipt, whoAmI);
+				break;
+			case NearbyChestPacketType.MaterialReceipt when Main.netMode == NetmodeID.MultiplayerClient:
+				Main.LocalPlayer.GetModPlayer<ConfirmedCraftingPlayer>().BeginReceipt(reader.ReadString(), reader.ReadString(), reader.ReadBoolean(), reader.ReadInt32());
+				break;
+			case NearbyChestPacketType.MaterialReceiptItem when Main.netMode == NetmodeID.MultiplayerClient:
+				Main.LocalPlayer.GetModPlayer<ConfirmedCraftingPlayer>().ReceiptItem(reader.ReadString(), ItemIO.Receive(reader, true, true));
+				break;
+			case NearbyChestPacketType.MaterialReceiptEnd when Main.netMode == NetmodeID.MultiplayerClient:
+				Main.LocalPlayer.GetModPlayer<ConfirmedCraftingPlayer>().EndReceipt(reader.ReadString());
+				break;
 			case NearbyChestPacketType.SnapshotRequest when Main.netMode == NetmodeID.Server:
 				SendSnapshot(whoAmI, reader.ReadUInt64());
 				break;
@@ -35,7 +52,8 @@ internal static class NearbyChestNetwork
 			case NearbyChestPacketType.SnapshotUnchanged:
 				break;
 			case NearbyChestPacketType.ConsumeRequest when Main.netMode == NetmodeID.Server:
-				ReceiveConsumeRequest(reader, whoAmI);
+				// Crafting requires a confirmed withdrawal; legacy optimistic consumption is rejected.
+				RejectConsumption(whoAmI);
 				break;
 			case NearbyChestPacketType.SlotUpdate when Main.netMode == NetmodeID.MultiplayerClient:
 				ReceiveSlotUpdate(reader);
@@ -47,6 +65,25 @@ internal static class NearbyChestNetwork
 		}
 	}
 
+	public static void RequestMaterials(string recoveryKey, MaterialRequest request) {
+		if (Main.netMode == NetmodeID.SinglePlayer) {
+			var receipt = ModContent.GetInstance<CraftingTransfers>().Process(Main.LocalPlayer, recoveryKey, request);
+			Main.LocalPlayer.GetModPlayer<ConfirmedCraftingPlayer>().Complete(receipt);
+			return;
+		}
+		if (Main.netMode != NetmodeID.MultiplayerClient) return;
+		var packet = NewPacket(NearbyChestPacketType.MaterialRequest);
+		packet.Write(recoveryKey); request.Write(packet); packet.Send();
+	}
+	private static void SendMaterialReceipt(MaterialReceipt receipt, int client) {
+		var start = NewPacket(NearbyChestPacketType.MaterialReceipt);
+		start.Write(receipt.Id); start.Write(receipt.World); start.Write(receipt.Accepted); start.Write(receipt.Items.Count); start.Send(client);
+		foreach (var item in receipt.Items) {
+			var slot = NewPacket(NearbyChestPacketType.MaterialReceiptItem); slot.Write(receipt.Id); ItemIO.Send(item, slot, true, true); slot.Send(client);
+		}
+		var end = NewPacket(NearbyChestPacketType.MaterialReceiptEnd); end.Write(receipt.Id); end.Send(client);
+	}
+
 	public static void SendSnapshotRequest(ulong knownHash)
 	{
 		if (Main.netMode != NetmodeID.MultiplayerClient)
@@ -54,19 +91,6 @@ internal static class NearbyChestNetwork
 
 		ModPacket packet = NewPacket(NearbyChestPacketType.SnapshotRequest);
 		packet.Write(knownHash);
-		packet.Send();
-	}
-
-	public static void SendConsumeRequest(int chestIndex, int slotIndex, int itemType, int amount)
-	{
-		if (Main.netMode != NetmodeID.MultiplayerClient)
-			return;
-
-		ModPacket packet = NewPacket(NearbyChestPacketType.ConsumeRequest);
-		packet.Write(chestIndex);
-		packet.Write(slotIndex);
-		packet.Write(itemType);
-		packet.Write(amount);
 		packet.Send();
 	}
 
@@ -123,51 +147,6 @@ internal static class NearbyChestNetwork
 		for (int index = 0; index < count; index++)
 			chunk.Add(ReadSource(reader));
 		Main.LocalPlayer.GetModPlayer<NearbyChestCraftingPlayer>().AddRemoteSnapshotChunk(chunk);
-	}
-
-	private static void ReceiveConsumeRequest(BinaryReader reader, int clientIndex)
-	{
-		int chestIndex = reader.ReadInt32();
-		int slotIndex = reader.ReadInt32();
-		int expectedItemType = reader.ReadInt32();
-		int amount = reader.ReadInt32();
-		NearbyChestCraftingConfig config = NearbyChestCraftingConfig.Instance;
-
-		if (!TryGetPlayer(clientIndex, out Player player) || config is null || !config.Enabled || amount <= 0 ||
-			!ChestScanner.IsChestUsable(player, chestIndex, config.RangeInTiles)) {
-			RejectConsumption(clientIndex);
-			return;
-		}
-
-		Chest chest = Main.chest[chestIndex];
-		if ((uint)slotIndex >= (uint)chest.item.Length) {
-			RejectConsumption(clientIndex);
-			return;
-		}
-
-		Item item = chest.item[slotIndex];
-		if (item is null || item.IsAir || item.type != expectedItemType || amount > item.stack) {
-			RejectConsumption(clientIndex);
-			return;
-		}
-
-		item.stack -= amount;
-		if (item.stack <= 0)
-			item.TurnToAir();
-
-		NetMessage.SendData(MessageID.SyncChestItem, -1, -1, null, chestIndex, slotIndex);
-		SendSlotUpdate(chestIndex, slotIndex, item);
-	}
-
-	private static void SendSlotUpdate(int chestIndex, int slotIndex, Item item)
-	{
-		ModPacket packet = NewPacket(NearbyChestPacketType.SlotUpdate);
-		packet.Write(chestIndex);
-		packet.Write(slotIndex);
-		packet.Write(item.type);
-		packet.Write(item.stack);
-		packet.Write(item.prefix);
-		packet.Send();
 	}
 
 	private static void ReceiveSlotUpdate(BinaryReader reader)

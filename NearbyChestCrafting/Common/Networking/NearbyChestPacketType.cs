@@ -9,6 +9,10 @@ internal enum NearbyChestPacketType : byte
 	SnapshotUnchanged,
 	ConsumeRequest,
 	SlotUpdate,
-	ConsumeRejected
+	ConsumeRejected,
+	MaterialRequest,
+	MaterialReceipt,
+	MaterialReceiptItem,
+	MaterialReceiptEnd
 }
 

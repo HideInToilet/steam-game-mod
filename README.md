@@ -25,11 +25,11 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## Nearby Chest Crafting / 附近箱子制作
 
 - 源码：[NearbyChestCrafting](NearbyChestCrafting/)
-- 版本：1.1.1
+- 版本：1.2.0
 - 平台：Terraria / tModLoader 1.4.4
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)
 
-在附近未上锁的世界箱子中直接取用材料制作物品。默认搜索范围为 36 格，可配置为 8～100 格，支持单人和多人游戏。
+在附近未上锁的世界箱子中直接取用材料制作物品。支持 Magic Storage：站在存储核心附近，可在原版制作栏使用连接的存储材料，并检查访问权限。默认范围 36 格，可配置为 8～100 格，支持单人和多人确认取料，以及 Smart Sort Storage 0.1.5+。
 
 ### 构建与发布
 

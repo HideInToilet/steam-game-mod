@@ -1,0 +1,5 @@
+displayName = Nearby Magic Storage Integration Tests
+author = liylei
+version = 1.0
+modReferences = NearbyChestCrafting, MagicStorage
+side = Both
