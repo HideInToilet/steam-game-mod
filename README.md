@@ -5,10 +5,10 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## 认真听讲！ / AttentiveClass
 
 - 源码、构建说明及预览：[AttentiveClass](AttentiveClass/)
-- 版本：1.4.0
-- 平台：Worst Class Ever / 我带过的最差一届 1.0.2
+- 版本：1.4.1（创意工坊当前为 1.4.0）
+- 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879)
-- [1.4.0 安装包](AttentiveClass/Downloads/AttentiveClass-1.4.0.zip)
+- [1.4.1 安装包](AttentiveClass/Downloads/AttentiveClass-1.4.1.zip)
 
 把四六级词汇和古诗词搬进课堂。老师完整写完板书后可以点名，题目从本节已学内容中随机抽取；英语四选一，古诗词给上句、三选一下句。F4 打开原版风格的课堂设置，房主可以调整答题时间、书写时间和冷却等规则，保存后同步全房间。
 
@@ -16,7 +16,7 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 
 - 源码、构建说明及预览：[SoulsAgain](SoulsAgain/)
 - 版本：1.2.0
-- 平台：Worst Class Ever / 我带过的最差一届 1.0.2
+- 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156)
 - [1.2.0 安装包](SoulsAgain/Downloads/SoulsAgain-1.2.0.zip)
 

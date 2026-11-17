@@ -106,7 +106,13 @@ namespace AttentiveClass
     [HarmonyPatch(typeof(BlackboardConfig), nameof(BlackboardConfig.ShowWriting))]
     internal static class BoardDisplayPatch
     {
-        static void Prefix(BlackboardConfig __instance, ref float progress, ref float opacity) => BoardVisual.BeforeShow(__instance, ref progress, ref opacity);
+        static void Prefix(BlackboardConfig __instance, ref float progress, ref float opacity, out object __state)
+        {
+            __state = null;
+            BoardVisual.BeforeShow(__instance, ref progress, ref opacity);
+            __state = BoardVisual.BeginLevelOverride(__instance);
+        }
+        static void Finalizer(BlackboardConfig __instance, object __state) => BoardVisual.EndLevelOverride(__instance, __state);
     }
 
     [HarmonyPatch(typeof(UIQuestionView), nameof(UIQuestionView.SelectAnswer))]

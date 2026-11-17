@@ -15,3 +15,8 @@ Steam and UOS discovery remain supported. The preceding 1.1.1 release was verifi
 Not yet verified: a full session between two separate computers, unmodded teacher control on a second computer, high-latency combat and third-party student model replacement compatibility. Native teacher-stun handling was inspected and the original message roundtrip was checked; these do not substitute for a second-computer test.
 
 The runtime validation mod is disabled and excluded from the package. Game meshes and prefabs are referenced at runtime, not bundled.
+
+游戏 1.1.0 兼容验证（2026-11-17，Steam 构建 26723953）
+• 1.2.0 发布 DLL：54 项游戏内检查通过，涵盖精确格挡、失误惩罚、远程反弹、老师眩晕、手势动作、F2 轮盘及状态清理。
+• 10,030 项独立规则检查通过。
+• 同时加载认真听讲！1.4.1。未进行两台电脑之间的联机实测。

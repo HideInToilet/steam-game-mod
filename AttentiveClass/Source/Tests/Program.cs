@@ -73,7 +73,7 @@ notebook.Clear(); Check(notebook.Snapshot().Length == 0, "round mistake summary 
 Check(QuizEligibility.Cancel(false, true) && QuizEligibility.Cancel(true, false) && !QuizEligibility.Cancel(true, true), "either participant leaving cancels the question");
 Check(QuizEligibility.CanStart(0, 3, 3) && !QuizEligibility.CanStart(1, 3, 3), "concurrent teacher nominations are serialized");
 Check(!QuizEligibility.CanStart(0, 2, 3), "nomination racing with vocabulary replacement is rejected");
-Check(ProtocolVersion.Matches("1.4.0", "hashA", "hashA") && !ProtocolVersion.Matches("1.3.0", "hashA", "hashA") && !ProtocolVersion.Matches("1.4.0", "hashB", "hashA"), "version and dictionary handshake must both match");
+Check(ProtocolVersion.Matches(ProtocolVersion.Current, "hashA", "hashA") && !ProtocolVersion.Matches("1.4.0", "hashA", "hashA") && !ProtocolVersion.Matches(ProtocolVersion.Current, "hashB", "hashA"), "version and dictionary handshake must both match");
 var vocab = JsonSerializer.Deserialize<Vocabulary[]>(File.ReadAllText(args[0]), new JsonSerializerOptions { IncludeFields = true });
 var deck = new VocabularyDeck(vocab, 42);
 var seen = new System.Collections.Generic.HashSet<string>();

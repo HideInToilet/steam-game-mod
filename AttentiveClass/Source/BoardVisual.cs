@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,7 +22,23 @@ namespace AttentiveClass
         private static Text wordText, meaningText;
         private static string renderedWord;
         private static bool dirty = true;
+        private static readonly FieldInfo levelWriting = typeof(BlackboardConfig).GetField("levelWriting", BindingFlags.Instance | BindingFlags.NonPublic);
         public static void Invalidate() { dirty = true; }
+
+        // Map-specific content takes precedence over subject materials in game 1.1.
+        // Scope the override to ShowWriting so the game's map selection stays intact.
+        public static object BeginLevelOverride(BlackboardConfig config)
+        {
+            if (levelWriting == null || !ClassroomMod.InLesson || ClassroomMod.Instance?.CurrentWord == null || !boards.ContainsKey(config.GetInstanceID())) return null;
+            var saved = levelWriting.GetValue(config);
+            if (saved != null) levelWriting.SetValue(config, null);
+            return saved;
+        }
+
+        public static void EndLevelOverride(BlackboardConfig config, object saved)
+        {
+            if (saved != null && config != null) levelWriting.SetValue(config, saved);
+        }
 
         public static void BeforeShow(BlackboardConfig config, ref float progress, ref float opacity)
         {
