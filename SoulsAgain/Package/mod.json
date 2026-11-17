@@ -1,0 +1,18 @@
+{
+  "id": "soulsagain.parry",
+  "name": "又是类魂？",
+  "author": "又是类魂制作组",
+  "version": "1.2.0",
+  "supportedGameVersion": "1.0.2",
+  "description": "学生右键精确格挡并反弹攻击，命中老师造成一秒眩晕。F2 选择原版手势；房主与使用者安装，其他玩家可不装。",
+  "apiVersion": 1,
+  "assembly": "SoulsAgain.dll",
+  "entryType": "SoulsAgain.Entry",
+  "tags": [
+    "Gameplay",
+    "Multiplayer"
+  ],
+  "affectsNetworkMessages": false,
+  "conflictsWith": [],
+  "dependencies": []
+}

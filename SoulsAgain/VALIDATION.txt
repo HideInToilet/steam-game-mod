@@ -1,0 +1,17 @@
+又是类魂？ 1.2.0 validation
+Date: 2026-11-17
+Target: Worst Class Ever 1.0.2 / Steam build 26587040
+
+Build: zero warnings, zero errors.
+Pure guard and relay capability checks: 10030 passed.
+Native runtime checks: 54 passed, zero failed.
+
+Attack return checks: chalk travels before applying teacher stun; collision applies native teacher stun; teacher recovers after one second; additional hits do not extend an existing stun; a solid wall blocks the reflected attack; the teacher can dodge the straight flight; a close melee parry immediately staggers the teacher. Teacher stun is serialized as the original TaserHit_S2C message, with no custom receiver required.
+
+Existing checks include authoritative parries, simulated opted-in remote input, one block per press, movement costs, failed-guard recovery, unauthorized input rejection, original gesture geometry, native selection UI, saved choice, cancellation and session cleanup. AttentiveClass remained enabled.
+
+Steam and UOS discovery remain supported. The preceding 1.1.1 release was verified against a live private UOS/UTP room for capability publication and preservation of room settings. This release's native reflection test used a local host with simulated remote input.
+
+Not yet verified: a full session between two separate computers, unmodded teacher control on a second computer, high-latency combat and third-party student model replacement compatibility. Native teacher-stun handling was inspected and the original message roundtrip was checked; these do not substitute for a second-computer test.
+
+The runtime validation mod is disabled and excluded from the package. Game meshes and prefabs are referenced at runtime, not bundled.

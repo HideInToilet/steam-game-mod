@@ -1,2 +1,4 @@
 # Preserve release bytes: multiplayer verifies the exact learning-data files.
 AttentiveClass/Package/** -text
+SoulsAgain/Package/** -text
+SoulsAgain/Package/KENNEY-LICENSE.txt -whitespace

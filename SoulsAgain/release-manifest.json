@@ -1,0 +1,36 @@
+{
+  "version": "1.2.0",
+  "files": [
+    {
+      "file": "Audio/catch.ogg",
+      "bytes": 6373,
+      "sha256": "4b76bf3ccc8e60d19188f3165b778a7817786faa6887c55d9049bcbeef3b425f"
+    },
+    {
+      "file": "Audio/failed.ogg",
+      "bytes": 7279,
+      "sha256": "83554049f81f4db9209379e103c30bfa63f65c42189a03f300b045c2c82e23ae"
+    },
+    {
+      "file": "Audio/parry.ogg",
+      "bytes": 6804,
+      "sha256": "25a96f90a9a1f88a531e824e126f0519504625e5635e65a72e4f31611428db29"
+    },
+    {
+      "file": "KENNEY-LICENSE.txt",
+      "bytes": 608,
+      "sha256": "b49aa9c56b04528b95913de13e506a0f7c5e807b9925db9bfef86af1f91120db"
+    },
+    {
+      "file": "mod.json",
+      "bytes": 558,
+      "sha256": "c83032883fb2a038cac89a15eb4c5a914da3936d70904d70ca2b003978c74f6a"
+    },
+    {
+      "file": "SoulsAgain.dll",
+      "bytes": 60928,
+      "sha256": "c01c50116c7622ea1b1ff7e01acd6b1864c7585beb32e1d6979f8d2f65f584f9"
+    }
+  ],
+  "zipSha256": "117bf0da43a40461dea135cb04a601ab9a115da5bd1b4dfc4a4983bf0ab0fb00"
+}
