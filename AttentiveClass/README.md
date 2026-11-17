@@ -2,7 +2,7 @@
 
 **版本 1.4.1 · Worst Class Ever 1.1.0（构建 26723953）**
 
-1.4.1 安装修复了新版各地图专属板书的显示。当前创意工坊公开版本为 1.4.0；1.4.1 可从下方本地安装包下载，联机双方需使用同一版本。
+1.4.1 修复了新版各地图专属板书的显示，已发布至 Steam 创意工坊。也可下载下方本地安装包；联机双方需使用同一版本。
 
 [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879) · [下载本地安装包](Downloads/AttentiveClass-1.4.1.zip) · [完整玩法与配置说明](README.txt) · [验证范围](VALIDATION.txt)
 

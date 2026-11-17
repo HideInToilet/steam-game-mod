@@ -5,7 +5,7 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## 认真听讲！ / AttentiveClass
 
 - 源码、构建说明及预览：[AttentiveClass](AttentiveClass/)
-- 版本：1.4.1（创意工坊当前为 1.4.0）
+- 版本：1.4.1
 - 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879)
 - [1.4.1 安装包](AttentiveClass/Downloads/AttentiveClass-1.4.1.zip)
