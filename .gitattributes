@@ -1,0 +1,2 @@
+# Preserve release bytes: multiplayer verifies the exact learning-data files.
+AttentiveClass/Package/** -text

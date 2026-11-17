@@ -1,0 +1,13 @@
+{
+  "contentMode": "English",
+  "answerSeconds": 5,
+  "cooldownSeconds": 20,
+  "npcCorrectRate": 1,
+  "difficulty": "Mixed",
+  "wrongWordWeight": 3,
+  "askKey": "G",
+  "nextWordKey": "R",
+  "reviewKey": "H",
+  "writingSeconds": 3,
+  "wordCooldownSeconds": 25
+}
