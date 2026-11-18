@@ -27,4 +27,24 @@ Check(ParryCapability.Read(published,0)==null,"room must have an owner");
 foreach(var invalid in new[]{"", "1.1.1", "1.1.1|bad", "junk|42", "1.1.1|42|extra"}){
  published[ParryCapability.Key]=invalid;Check(ParryCapability.Read(published,42)==null,"reject malformed capability");
 }
+var defaults=new ParrySettings();defaults.Validate();
+Check(defaults.reflectAttacks&&defaults.perfectWindow==.18&&defaults.teacherStunSeconds==1,"default settings preserve original parry");
+Check(ParrySettings.MayEdit(true,true)&&ParrySettings.MayEdit(true,false)&&ParrySettings.MayEdit(false,false)&&!ParrySettings.MayEdit(false,true),"only host or offline player edits rules");
+var custom=new ParrySettings{perfectWindow=.30,rearmSeconds=1.2,reflectAttacks=false};
+g=new GuardState(custom);g.Receive(1,true,1,1);custom.perfectWindow=.05;
+Check(g.Hit(1.25,true)==GuardOutcome.Perfect,"attempt captures configured window");
+g.Receive(2,false,1.4,1.4);g.Receive(3,true,1.7,1.7);Check(g.Hit(1.71,true)==GuardOutcome.Failed,"configured rearm rejects fast second press");
+g.Receive(4,false,2.21,2.21);g.Receive(5,true,2.22,2.22);Check(g.Hit(2.23,true)==GuardOutcome.Perfect,"configured rearm accepts later press");
+g=new GuardState(new ParrySettings{perfectWindow=.1});g.Receive(1,true,1,1);Check(g.Hit(1.15,true)==GuardOutcome.Failed,"shorter configured window applies");
+foreach(var field in typeof(ParrySettings).GetFields()){
+ if(field.FieldType==typeof(bool))continue;
+ foreach(var invalid in new[]{double.NaN,double.PositiveInfinity,double.NegativeInfinity,-1.0,100.0}){
+  var settings=new ParrySettings();field.SetValue(settings,field.FieldType==typeof(float)?(object)(float)invalid:invalid);
+  bool rejected=false;try{settings.Validate();}catch(ArgumentException){rejected=true;}Check(rejected,"reject invalid "+field.Name);
+ }
+}
+bool shortRearm=false;try{new ParrySettings{perfectWindow=.5,rearmSeconds=.2}.Validate();}catch(ArgumentException){shortRearm=true;}Check(shortRearm,"rearm cannot be shorter than perfect window");
+new ParrySettings{perfectWindow=.05,rearmSeconds=.2,guardSpeedMultiplier=.1f,failedSpeedMultiplier=.1f,failedSlowSeconds=.1,releaseRecoverySeconds=.05,perfectRecoverySeconds=.1,teacherStunSeconds=.1f}.Validate();
+new ParrySettings{perfectWindow=.5,rearmSeconds=3,guardSpeedMultiplier=.95f,failedSpeedMultiplier=.95f,failedSlowSeconds=5,releaseRecoverySeconds=2,perfectRecoverySeconds=3,teacherStunSeconds=3}.Validate();
+Check(true,"all configurable range endpoints are valid");
 Console.WriteLine($"PASS {n} guard rule checks");

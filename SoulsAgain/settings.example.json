@@ -1,0 +1,11 @@
+{
+  "reflectAttacks": true,
+  "perfectWindow": 0.18,
+  "rearmSeconds": 0.6,
+  "failedSlowSeconds": 1.0,
+  "releaseRecoverySeconds": 0.15,
+  "perfectRecoverySeconds": 0.65,
+  "guardSpeedMultiplier": 0.6,
+  "failedSpeedMultiplier": 0.65,
+  "teacherStunSeconds": 1.0
+}

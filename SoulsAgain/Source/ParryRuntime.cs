@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using Newtonsoft.Json;
 using HarmonyLib;
 using Mirror;
 using Steamworks;
@@ -17,7 +19,7 @@ namespace SoulsAgain {
    go.AddComponent<ParryRuntime>().Initialize(ctx);
    new Harmony("soulsagain.parry").PatchAll(typeof(Entry).Assembly);
    ParryNetwork.RegisterServer();ParryNetwork.RegisterClient();
-   ctx.Log("又是类魂？1.2.0 已加载：右键精确格挡，房主与使用者安装。");
+   ctx.Log("又是类魂？"+ParryNetwork.Version+" 已加载：右键精确格挡，F5 设置，房主与使用者安装。");
   }
  }
  public sealed class ParryRuntime:MonoBehaviour {
@@ -26,6 +28,13 @@ namespace SoulsAgain {
   public static Unit Find(ulong id)=>MonoSingletonT<UnitManager>.IsSingletonActive()?MonoSingletonT<UnitManager>.Instance.GetUnitByUID(id):null;
   public static double Now=>NetworkTime.time;
   public bool HostReady {get;private set;}
+  public ParrySettings Settings {get;private set;}=new ParrySettings();
+  ParrySettings localSettings=new ParrySettings();
+  string configPath;
+  bool settingsReceived;
+  public NativeParrySettingsUi SettingsUi {get;private set;}
+  public SuccessAudio SuccessAudio {get;private set;}
+  public bool CanEditSettings=>ParrySettings.MayEdit(NetworkServer.active,NetworkClient.isConnected);
   public readonly Dictionary<ulong,GuardState> Guards=new Dictionary<ulong,GuardState>();
   readonly Dictionary<ulong,Vector3> facing=new Dictionary<ulong,Vector3>();
   readonly Dictionary<int,NetworkConnectionToClient> peers=new Dictionary<int,NetworkConnectionToClient>();
@@ -50,18 +59,50 @@ namespace SoulsAgain {
   public ReturnProjectiles Returns;
   public bool Enabled=>NetworkServer.active || HostReady;
   public static bool Eligible(Unit u)=>u!=null&&u.isActived&&u.IsStudent&&!u.IsDead&&!u.IsStun&&!u.IsBeControlled()&&!(u.GetComponent<InputComponent>()?.IsControlLocked??false);
-  public void Initialize(ModContext ctx) {Instance=this;Presentation=gameObject.AddComponent<ParryPresentation>();Presentation.Initialize(ctx.ModDirectory);Returns=gameObject.AddComponent<ReturnProjectiles>();gameObject.AddComponent<GestureMenu>();}
+  public void Initialize(ModContext ctx) {
+   Instance=this;Directory.CreateDirectory(ctx.ConfigDirectory);configPath=Path.Combine(ctx.ConfigDirectory,"settings.json");
+   try{if(File.Exists(configPath))Settings=JsonConvert.DeserializeObject<ParrySettings>(File.ReadAllText(configPath))??throw new InvalidDataException("设置不能为空");Settings.Validate();}
+   catch(Exception e){Debug.LogWarning("[SoulsAgain] 无法读取设置，使用默认值，原文件保留："+e.Message);Settings=new ParrySettings();}
+   localSettings=Settings.Copy();if(!File.Exists(configPath))WriteSettings(configPath,Settings);
+   SuccessAudio=gameObject.AddComponent<SuccessAudio>();SuccessAudio.Initialize(ctx.ConfigDirectory,ctx.ModDirectory);
+   SettingsUi=new NativeParrySettingsUi(this);
+   Presentation=gameObject.AddComponent<ParryPresentation>();Presentation.Initialize(ctx.ModDirectory);Returns=gameObject.AddComponent<ReturnProjectiles>();gameObject.AddComponent<GestureMenu>();
+  }
+  public static void WriteSettings(string path,object value){
+   File.WriteAllText(path+".tmp",JsonConvert.SerializeObject(value,Formatting.Indented));
+   if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);
+  }
+  public bool SaveSettings(ParrySettings proposed){
+   if(!CanEditSettings){Notify("招架规则由房主调整");return false;}
+   try{
+    var next=proposed.Copy();next.Validate();
+    if(JsonConvert.SerializeObject(next)==JsonConvert.SerializeObject(Settings))return true;
+    if(holding.Count>0||failed.Count>0||slows.Values.Any(t=>t>Now)||guardUntil.Values.Any(t=>t>Now)||Guards.Values.Any(g=>g.Held||Now<g.PressedAt+Math.Max(Settings.rearmSeconds,GuardState.AttemptDuration))||Returns.ActiveCount>0||
+       (MonoSingletonT<UnitManager>.IsSingletonActive()&&MonoSingletonT<UnitManager>.Instance.unitsDict.Values.Any(u=>u!=null&&u.IsTeacher&&u.GetComponent<TeacherStunComponent>()?.IsStunned==true))){
+     Notify("请等本次招架和眩晕结束后再修改规则");return false;
+    }
+    WriteSettings(configPath,next);localSettings=next.Copy();Settings=next;Guards.Clear();facing.Clear();
+    foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(new ParrySettingsMessage{settings=Settings});
+    Notify("招架设置已保存并同步");return true;
+   }catch(Exception e){Debug.LogWarning("[SoulsAgain] 保存设置失败："+e);Notify("设置未保存："+e.Message);return false;}
+  }
+  public void ApplySettings(ParrySettings received){
+   if(NetworkServer.active)return;
+   try{var next=received?.Copy()??throw new ArgumentException("房主设置为空");next.Validate();Settings=next;settingsReceived=true;SettingsUi?.RefreshFromHost();}
+   catch(Exception e){Debug.LogWarning("[SoulsAgain] 忽略无效房主设置："+e.Message);}
+  }
   void Update() {
    bool connected=NetworkClient.isConnected || NetworkServer.active;
    if((wasConnected&&!connected)||wasServer!=NetworkServer.active){ResetSession();}
    if(connected&&!wasConnected)connectedAt=Clock;
    wasConnected=connected;wasServer=NetworkServer.active;
+   SettingsUi?.Tick();
    if(!connected)return;
    if(Clock>=nextDiscovery){nextDiscovery=Clock+1;Discover();}
    var local=Local;
    if(local==null)return;
    if(lastLocal!=local.UID){pressed=false;inputSequence=0;lastLocal=local.UID;}
-   bool can=Enabled&&!GestureMenu.IsChoosing&&Eligible(local)&&Cursor.lockState==CursorLockMode.Locked&&MonoSingletonT<InputManager>.Instance.CanUseItemInput;
+   bool can=Enabled&&!GestureMenu.IsChoosing&&SettingsUi?.IsOpen!=true&&Eligible(local)&&Cursor.lockState==CursorLockMode.Locked&&MonoSingletonT<InputManager>.Instance.CanUseItemInput;
    if(can && UnityEngine.Input.GetMouseButtonDown(1) && !pressed){pressed=true;SendInput(true);}
    if(pressed && (!can || !UnityEngine.Input.GetMouseButton(1))){pressed=false;SendInput(false);}
    if(pressed&&Now>=nextHeartbeat){nextHeartbeat=Now+.5;SendInput(true);}
@@ -110,7 +151,7 @@ namespace SoulsAgain {
   public void Hello(NetworkConnectionToClient c,ParryHello m) {
    if(!NetworkServer.active||c==null||m.version!=ParryNetwork.Version)return;
    bool first=!peers.TryGetValue(c.connectionId,out var previous)||previous!=c;
-   peers[c.connectionId]=c;c.Send(new ParryEvent{kind=0});
+   peers[c.connectionId]=c;c.Send(new ParrySettingsMessage{settings=Settings});c.Send(new ParryEvent{kind=0});
    if(first){Debug.Log("[SoulsAgain] Peer ready connection="+c.connectionId+" version="+m.version);foreach(var id in holding)c.Send(new ParryEvent{kind=1,student=id,held=true,gesture=GestureFor(id)});}
   }
   public void SendInput(bool held) {
@@ -124,7 +165,7 @@ namespace SoulsAgain {
    if(!GestureMenu.Valid(m.gesture))return;
    ulong id=Sender(c);var u=Find(id);
    if(!Eligible(u)){if(Guards.TryGetValue(id,out var old))old.Cancel();return;}
-   if(!Guards.TryGetValue(id,out var state))Guards[id]=state=new GuardState();
+   if(!Guards.TryGetValue(id,out var state))Guards[id]=state=new GuardState(Settings);
    if(float.IsNaN(m.forward.sqrMagnitude)||float.IsInfinity(m.forward.sqrMagnitude)||m.forward.sqrMagnitude<.5f||m.forward.sqrMagnitude>1.5f)return;
    bool accepted=state.Receive(m.sequence,m.held,m.time,Now);
    facing[id]=m.forward.normalized;
@@ -144,25 +185,26 @@ namespace SoulsAgain {
    guard.Cancel();return false;
   }
   public void Recovered(Unit student) {
-   if(student!=null&&failed.Remove(student.UID)&&student.isActived&&!student.IsDead){slows[student.UID]=Now+1; if(NetworkServer.active)Broadcast(new ParryEvent{kind=4,student=student.UID});}
+   if(student!=null&&failed.Remove(student.UID)&&student.isActived&&!student.IsDead){slows[student.UID]=Now+Settings.failedSlowSeconds; if(NetworkServer.active)Broadcast(new ParryEvent{kind=4,student=student.UID});}
   }
   public bool Slowed(ulong id)=>slows.TryGetValue(id,out var until)&&Now<until;
   public bool IsHolding(ulong id)=>holding.Contains(id);
-  public float MovementMultiplier(ulong id)=>holding.Contains(id)||(guardUntil.TryGetValue(id,out var end)&&Now<end)?.60f:Slowed(id)?.65f:1f;
+  public bool IsGuardSlowed(ulong id)=>holding.Contains(id)||(guardUntil.TryGetValue(id,out var end)&&Now<end);
+  public float MovementMultiplier(ulong id)=>IsGuardSlowed(id)?Settings.guardSpeedMultiplier:Slowed(id)?Settings.failedSpeedMultiplier:1f;
   public void ClearUnit(ulong id){Guards.Remove(id);gestures.Remove(id);facing.Remove(id);failed.Remove(id);slows.Remove(id);holding.Remove(id);guardUntil.Remove(id);Presentation?.Release(id);}
   public void BroadcastReturn(ParryReturn m){Returns.Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
   void Broadcast(ParryEvent m) {Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
   public void Apply(ParryEvent m) {
    var u=Find(m.student);
    switch(m.kind){
-    case 0:if(!HostReady){HostReady=true;Status("Host handshake confirmed");Notify("又是类魂？已启用 · 右键精确格挡 · F2 选择手势");}break;
-    case 1:if(m.held){if(!GestureMenu.Valid(m.gesture))return;gestures[m.student]=m.gesture;holding.Add(m.student);Presentation.Pose(u,true,false,0,m.gesture);}else{holding.Remove(m.student);guardUntil[m.student]=Math.Max(guardUntil.TryGetValue(m.student,out var oldEnd)?oldEnd:0,Now+.15);Presentation.Release(m.student);}break;
-    case 2:guardUntil[m.student]=Now+.65;Presentation.Pose(u,false,true,m.attack,GestureFor(m.student));if(u?.isLocalPlayer==true)Notify("精确格挡！");break;
+    case 0:if(!HostReady&&settingsReceived){HostReady=true;Status("Host handshake confirmed");Notify("又是类魂？已启用 · F2 手势 · F5 设置");}break;
+    case 1:if(m.held){if(!GestureMenu.Valid(m.gesture))return;gestures[m.student]=m.gesture;holding.Add(m.student);Presentation.Pose(u,true,false,0,m.gesture);}else{holding.Remove(m.student);guardUntil[m.student]=Math.Max(guardUntil.TryGetValue(m.student,out var oldEnd)?oldEnd:0,Now+Settings.releaseRecoverySeconds);Presentation.Release(m.student);}break;
+    case 2:guardUntil[m.student]=Now+Settings.perfectRecoverySeconds;Presentation.Pose(u,false,true,m.attack,GestureFor(m.student));if(u?.isLocalPlayer==true)Notify("精确格挡！");break;
     case 3:holding.Remove(m.student);guardUntil.Remove(m.student);failed.Add(m.student);Presentation.Failure(u);break;
-    case 4:if(!failed.Contains(m.student))slows[m.student]=Now+1;break;
+    case 4:if(!failed.Contains(m.student))slows[m.student]=Now+Settings.failedSlowSeconds;break;
    }
   }
-  public void ResetSession(){GestureMenu.Close(false);Returns?.Clear();HostReady=false;Guards.Clear();gestures.Clear();facing.Clear();peers.Clear();failed.Clear();slows.Clear();holding.Clear();guardUntil.Clear();pressed=false;inputSequence=0;lastLocal=0;nextDiscovery=0;nextPublish=0;nextDiagnostic=0;missingHostNotice=false;lastDiscoveryStatus=null;lastHello=double.NegativeInfinity;Presentation?.Clear();}
+  public void ResetSession(){SettingsUi?.Close();GestureMenu.Close(false);Returns?.Clear();HostReady=false;settingsReceived=false;Settings=localSettings.Copy();Guards.Clear();gestures.Clear();facing.Clear();peers.Clear();failed.Clear();slows.Clear();holding.Clear();guardUntil.Clear();pressed=false;inputSequence=0;lastLocal=0;nextDiscovery=0;nextPublish=0;nextDiagnostic=0;missingHostNotice=false;lastDiscoveryStatus=null;lastHello=double.NegativeInfinity;Presentation?.Clear();}
   public static void Notify(string text){if(MonoSingletonT<GameNotifyManager>.IsSingletonActive())MonoSingletonT<GameNotifyManager>.Instance.ShowCommonNotify(text,null,1.3f);}
  }
 }

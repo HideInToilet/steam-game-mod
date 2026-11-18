@@ -40,7 +40,7 @@ namespace SoulsAgain {
    if(Input.GetKeyDown(KeyCode.F2)&&ParryRuntime.Eligible(ParryRuntime.Local)&&ParryRuntime.Local.GetComponent<StudentExpressionComponent>()?.CanOpenWheel()==true&&SingletonT<UIManager>.Instance.GetOpenUI(EUIWindowType.Expression)==null)Open();
   }
   public static async void Open(){
-   if(opening!=null)return;
+   if(opening!=null||ParryRuntime.Instance?.SettingsUi?.IsOpen==true)return;
    if(!ResolveExpressions()){ParryRuntime.Notify("暂时无法载入原版手势");return;}
    var token=new CancellationTokenSource();opening=token;
    try{

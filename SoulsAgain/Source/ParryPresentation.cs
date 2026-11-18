@@ -15,6 +15,7 @@ namespace SoulsAgain {
   readonly Dictionary<Transform,Quaternion> restored=new Dictionary<Transform,Quaternion>();
   readonly Dictionary<Transform,Vector3> restoredPositions=new Dictionary<Transform,Vector3>();
   AudioClip perfect,failed,catchSound;
+  public AudioClip PreviewClip=>perfect;
   GameObject viewRoot,viewLeft,viewRight,chalk;
   ulong viewOwner;
   byte viewGesture;
@@ -38,16 +39,16 @@ namespace SoulsAgain {
    if(!poses.TryGetValue(u.UID,out var p))poses[u.UID]=p=new PoseState{unit=u};
    if(held&&p.success&&ParryRuntime.Now<p.until)return;
    if(held&&p.held&&!success&&p.gesture==gesture)return;
-   p.started=ParryRuntime.Now;p.until=p.started+(success?.65:.25);p.held=held;p.success=success;p.attack=attack;p.gesture=gesture;
-   if(success){Play(u,attack==(byte)EStunType.Chalk?catchSound:perfect);Burst(u);}
+   p.started=ParryRuntime.Now;p.until=p.started+(success?ParryRuntime.Instance.Settings.perfectRecoverySeconds:.25);p.held=held;p.success=success;p.attack=attack;p.gesture=gesture;
+   if(success){if(!u.isLocalPlayer||!ParryRuntime.Instance.SuccessAudio.PlaySelected())Play(u,attack==(byte)EStunType.Chalk?catchSound:perfect);Burst(u);}
   }
   public void Failure(Unit u){if(u==null)return;Release(u.UID);Play(u,failed);}
   void Play(Unit u,AudioClip clip){
    if(clip==null)return;
    var go=new GameObject("Parry impact");go.transform.position=u.Position+Vector3.up;
-   var source=go.AddComponent<AudioSource>();source.clip=clip;source.volume=u.isLocalPlayer?.65f:.8f;source.spatialBlend=u.isLocalPlayer?0:1;source.minDistance=2;source.maxDistance=18;source.rolloffMode=AudioRolloffMode.Linear;source.Play();Destroy(go,clip.length+.1f);
+   var source=go.AddComponent<AudioSource>();source.clip=clip;source.volume=u.isLocalPlayer?(clip==failed?.65f:ParryRuntime.Instance.SuccessAudio.Settings.volume):.8f;source.spatialBlend=u.isLocalPlayer?0:1;source.minDistance=2;source.maxDistance=18;source.rolloffMode=AudioRolloffMode.Linear;source.Play();Destroy(go,clip.length+.1f);
   }
-  public void Release(ulong id){if(poses.TryGetValue(id,out var p)){p.held=false;if(!p.success)p.until=ParryRuntime.Now+.12;}}
+  public void Release(ulong id){if(poses.TryGetValue(id,out var p)){p.held=false;if(!p.success)p.until=ParryRuntime.Now+ParryRuntime.Instance.Settings.releaseRecoverySeconds;}}
   void Update(){Restore();}
   void Restore(){foreach(var pair in restored)if(pair.Key!=null)pair.Key.localRotation=pair.Value;restored.Clear();foreach(var pair in restoredPositions)if(pair.Key!=null)pair.Key.localPosition=pair.Value;restoredPositions.Clear();}
   void LateUpdate(){

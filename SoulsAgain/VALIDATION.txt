@@ -1,22 +1,14 @@
-又是类魂？ 1.2.0 validation
-Date: 2026-11-17
-Target: Worst Class Ever 1.0.2 / Steam build 26587040
+又是类魂？1.3.0 validation
+Date: 2026-11-18
+Target: Worst Class Ever 1.1.0 / Steam build 26723953
 
-Build: zero warnings, zero errors.
-Pure guard and relay capability checks: 10030 passed.
-Native runtime checks: 54 passed, zero failed.
+Build: zero errors, zero warnings.
+Pure guard/settings checks: 10078 passed.
+Native game runtime checks: 112 passed, zero failed, with AttentiveClass 1.4.1 enabled.
 
-Attack return checks: chalk travels before applying teacher stun; collision applies native teacher stun; teacher recovers after one second; additional hits do not extend an existing stun; a solid wall blocks the reflected attack; the teacher can dodge the straight flight; a close melee parry immediately staggers the teacher. Teacher stun is serialized as the original TaserHit_S2C message, with no custom receiver required.
+Checks include actual native chalk/sword/electric attacks; remote-input simulation; reflected projectile collision/wall/dodge; reflection disabled still blocks chalk and melee without counter stun; configured movement and failed recovery; two-second native teacher stun; all nine settings wire roundtrip; settings persistence; rejection during active recovery; invalid settings rejection; personal audio loading/selection/playback; original meshes/gestures/F2.
+Audio checks: all six voices decoded and previewed through F5; each saved choice supplied its own clip to local parry playback. Silence stopped preview and suppressed both voice and metal impact on local success.
+UI checks: native popup/font/button sprites, save, Esc draft discard, F2 modal exclusion, F4/F5 mutual exclusion. Screenshots reviewed at 1600x900 and 1280x720.
 
-Existing checks include authoritative parries, simulated opted-in remote input, one block per press, movement costs, failed-guard recovery, unauthorized input rejection, original gesture geometry, native selection UI, saved choice, cancellation and session cleanup. AttentiveClass remained enabled.
-
-Steam and UOS discovery remain supported. The preceding 1.1.1 release was verified against a live private UOS/UTP room for capability publication and preservation of room settings. This release's native reflection test used a local host with simulated remote input.
-
-Not yet verified: a full session between two separate computers, unmodded teacher control on a second computer, high-latency combat and third-party student model replacement compatibility. Native teacher-stun handling was inspected and the original message roundtrip was checked; these do not substitute for a second-computer test.
-
-The runtime validation mod is disabled and excluded from the package. Game meshes and prefabs are referenced at runtime, not bundled.
-
-游戏 1.1.0 兼容验证（2026-11-17，Steam 构建 26723953）
-• 1.2.0 发布 DLL：54 项游戏内检查通过，涵盖精确格挡、失误惩罚、远程反弹、老师眩晕、手势动作、F2 轮盘及状态清理。
-• 10,030 项独立规则检查通过。
-• 同时加载认真听讲！1.4.1。未进行两台电脑之间的联机实测。
+Not verified: real two-computer settings delivery or complete multiplayer sessions, high latency, unmodded teacher rendering/control on a second computer, third-party student models.
+Runtime test mod disabled after testing; user selections/configuration/gesture restored. Six selected voice clips are included.

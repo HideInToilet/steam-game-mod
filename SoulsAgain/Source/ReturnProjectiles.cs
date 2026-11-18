@@ -23,6 +23,7 @@ namespace SoulsAgain {
    if(!NetworkServer.active||student==null||teacher==null)return;
    var origin=Chest(student);var delta=Chest(teacher)-origin;
    if(kind==1)StopIncomingSlash(teacher,origin);
+   if(!ParryRuntime.Instance.Settings.reflectAttacks)return;
    if(kind==1&&delta.sqrMagnitude<=2.5f*2.5f){StunTeacher(teacher,student.UID);return;}
    var direction=delta.sqrMagnitude>.001f?delta.normalized:student.transform.forward;
    ParryRuntime.Instance.BroadcastReturn(new ParryReturn{id=++sequence,student=student.UID,kind=kind,origin=origin,direction=direction});
@@ -35,11 +36,12 @@ namespace SoulsAgain {
    TeacherSlashProjectile.ApplyEnd(ended);MonoSingletonT<RoomManager>.Instance.BroadcastToAllExceptHost(ended);
   }
   public static bool StunTeacher(Unit teacher,ulong student){
-   if(!NetworkServer.active||teacher==null||!teacher.isActived||teacher.IsDead||!teacher.IsTeacher)return false;
-   if(teacher.GetComponent<TeacherStunComponent>()?.TryGetProjectileStun(StunSeconds)!=true)return false;
+   if(!NetworkServer.active||!ParryRuntime.Instance.Settings.reflectAttacks||teacher==null||!teacher.isActived||teacher.IsDead||!teacher.IsTeacher)return false;
+   float duration=ParryRuntime.Instance.Settings.teacherStunSeconds;
+   if(teacher.GetComponent<TeacherStunComponent>()?.TryGetProjectileStun(duration)!=true)return false;
    // The native projectile-hit message applies teacher control and visuals on unmodded clients too.
    // Zero is not an item UID; collided=false avoids unrelated electric impact effects.
-   MonoSingletonT<RoomManager>.Instance.BroadcastToAllExceptHost(new TaserHit_S2C{itemUID=0,userUID=student,targetUID=teacher.UID,position=Chest(teacher),stunDuration=StunSeconds,collided=false});
+   MonoSingletonT<RoomManager>.Instance.BroadcastToAllExceptHost(new TaserHit_S2C{itemUID=0,userUID=student,targetUID=teacher.UID,position=Chest(teacher),stunDuration=duration,collided=false});
    return true;
   }
   public void Apply(ParryReturn message){

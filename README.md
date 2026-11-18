@@ -15,12 +15,12 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## 又是类魂？ / SoulsAgain
 
 - 源码、构建说明及预览：[SoulsAgain](SoulsAgain/)
-- 版本：1.2.0
+- 版本：1.3.0
 - 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156)
-- [1.2.0 安装包](SoulsAgain/Downloads/SoulsAgain-1.2.0.zip)
+- [1.3.0 安装包](SoulsAgain/Downloads/SoulsAgain-1.3.0.zip)
 
-学生按右键精确格挡老师攻击，反弹远程攻击命中老师后造成一秒眩晕。F2 使用原版轮盘选择招架手势，招架和失误都有移动代价。房主和使用弹反的学生安装同一版本即可，其他玩家可以不安装。
+学生按右键精确格挡老师攻击，反弹远程攻击命中老师后造成一秒眩晕。F2 使用原版轮盘选择招架手势；F5 调整招架窗口、移动代价、反弹开关、老师眩晕和个人成功音效。房主和使用弹反的学生安装同一版本即可，其他玩家可以不安装。
 
 ## Nearby Chest Crafting / 附近箱子制作
 

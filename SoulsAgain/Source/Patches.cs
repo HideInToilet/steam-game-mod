@@ -13,7 +13,7 @@ namespace SoulsAgain {
  }
  [HarmonyPatch(typeof(StudentItemUseComponent),nameof(StudentItemUseComponent.ForceDropItem))]
  static class PreserveParriedItem {
-  static bool Prefix(StudentItemUseComponent __instance)=>!(ChalkVisualContext.Active&&__instance.owner?.isLocalPlayer==true&&!__instance.owner.IsStun&&ParryRuntime.Instance?.MovementMultiplier(__instance.owner.UID)==.6f);
+  static bool Prefix(StudentItemUseComponent __instance)=>!(ChalkVisualContext.Active&&__instance.owner?.isLocalPlayer==true&&!__instance.owner.IsStun&&ParryRuntime.Instance?.IsGuardSlowed(__instance.owner.UID)==true);
  }
  [HarmonyPatch(typeof(SkillMessageHandler),nameof(SkillMessageHandler.RegisterServerMessageHandlers))]
  static class RegisterServer {static void Postfix()=>ParryNetwork.RegisterServer();}
