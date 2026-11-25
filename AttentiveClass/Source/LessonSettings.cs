@@ -66,7 +66,7 @@ namespace AttentiveClass
 
     public static class ProtocolVersion
     {
-        public const string Current = "1.4.1";
+        public const string Current = "1.4.2";
         public static bool Matches(string version, string hash, string localHash) => version == Current && hash == localHash;
     }
 

@@ -278,7 +278,7 @@ namespace AttentiveClass
                 foreach (ulong uid in pendingPunishments.ToArray())
                 {
                     var student = Find(uid);
-                    if (student == null || student.IsDead || !student.IsStudent || IsPunished(student)) pendingPunishments.Remove(uid);
+                    if (student == null || !student.isActived || student.IsDead || !student.IsStudent || IsPunished(student)) pendingPunishments.Remove(uid);
                     else if (TryPunish(student)) pendingPunishments.Remove(uid);
                 }
             }
@@ -361,7 +361,7 @@ namespace AttentiveClass
                 if (rounds.Values.Any(q => q.Student == target.UID) || pendingPunishments.Contains(target.UID)) { Reject("该同学正在回答或等待处罚"); return; }
                 if (Vector3.Distance(sender.Position, target.Position) > 25f || !HasSight(sender, target)) { Reject("目标太远或被遮挡"); return; }
                 // A school with no punishment pillar cannot implement this lesson rule.
-                if (!Units.Any(u => u.isActived && u.GetComponent<PunishPillarComponent>() != null && SameFloor(sender, u))) { Reject("当前教室没有可用的惩罚柱设施"); return; }
+                if (!Units.Any(u => u.isActived && u.GetComponent<PunishPillarComponent>() != null && SameFloor(target, u))) { Reject("当前教室没有可用的惩罚柱设施"); return; }
                 var questionWord = lessonWords.Pick(random);
                 if (questionWord == null) { Reject("本节课还没有完整写过的内容"); return; }
                 var options = deck.Options(questionWord, out int correct);
@@ -439,9 +439,17 @@ namespace AttentiveClass
             // Release only the carrier of this student; the questioning teacher may be holding someone else.
             var catcher = student.GetComponent<BeCatchedComponent>()?.catcher;
             if (catcher?.IsTeacher == true && catcher.CurrentCatchUnit == student)
+            {
                 catcher.GetComponent<CatchComponent>()?.ReleaseUnit(clearMount: false, sendMsg: false);
-            if (student.isLocal && student.CurState() != (int)EUnitFsmStateType.StudentPunished)
-                student.ChangeState(EUnitFsmStateType.StudentPunished);
+                if (catcher.CurState() == (int)EUnitFsmStateType.TeacherCatch)
+                    catcher.GetComponent<FsmComponent>().ForceRestoreState((int)EUnitFsmStateType.PlayerIdle);
+            }
+            var stun = student.GetComponent<StudentStunComponent>();
+            if (stun != null && stun.isStuned) stun.InterruptStun();
+            // The native rescue prompt checks the target FSM on the rescuer's own client.
+            student.releaseFromPillar = false;
+            if (student.CurState() != (int)EUnitFsmStateType.StudentPunished)
+                student.GetComponent<FsmComponent>().ForceRestoreState((int)EUnitFsmStateType.StudentPunished);
             student.GetComponent<BeCatchedComponent>()?.OnGetCatched(pillar, EUnitPartType.Part1, true);
             var mount = pillar.GetPartRoot(EUnitPartType.Part1);
             if (mount != null) student.GetComponent<SyncTransformComponet>()?.ApplyTransformImmediately(mount.position, mount.eulerAngles);

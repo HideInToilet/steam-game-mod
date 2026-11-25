@@ -2,7 +2,7 @@
   "id": "attentiveclass.listen",
   "name": "认真听讲！",
   "author": "认真听讲制作组",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "supportedGameVersion": "1.1.0",
   "description": "英语与古诗词课堂：F4 设置课堂内容和时间，完整板书后随机提问；古诗词给上句选下句，三个选项。所有玩家须启用同一版本。",
   "apiVersion": 1,

@@ -1,10 +1,10 @@
 # 认真听讲！—— 把单词和古诗词搬进课堂
 
-**版本 1.4.1 · Worst Class Ever 1.1.0（构建 26723953）**
+**版本 1.4.2 · Worst Class Ever 1.1.0（构建 26723953）**
 
-1.4.1 修复了新版各地图专属板书的显示，已发布至 Steam 创意工坊。也可下载下方本地安装包；联机双方需使用同一版本。
+1.4.2 修复了坐着答错题上柱后，队友看不到救人提示的问题。也可下载下方本地安装包；联机双方需使用同一版本。
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879) · [下载本地安装包](Downloads/AttentiveClass-1.4.1.zip) · [完整玩法与配置说明](README.txt) · [验证范围](VALIDATION.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879) · [下载本地安装包](Downloads/AttentiveClass-1.4.2.zip) · [完整玩法与配置说明](README.txt) · [验证范围](VALIDATION.txt)
 
 上课不听讲？老师要点名提问了。
 
@@ -41,7 +41,7 @@ dotnet run --project AttentiveClass/Source/Tests/Tests.csproj -c Release -- Atte
 
 构建产物位于 `Source/bin/Release/netstandard2.1/AttentiveClass.dll`。退出游戏后，将该 DLL 与 `Package` 中的清单、两份学习资料和许可证一起安装到 `Mods/AttentiveClass`。
 
-测试程序包含 63,485 项规则与数据断言。发布版本另经过 123 项新版游戏内功能检查；两台电脑之间的新版 Steam 联机仍需实测。详见 [VALIDATION.txt](VALIDATION.txt)。
+测试程序包含 63,485 项规则与数据断言。另在本机三个独立游戏客户端测试答错上柱、队友救人和落地移动。详见 [VALIDATION.txt](VALIDATION.txt)。
 
 诗词准备脚本依赖 `opencc-python-reimplemented`，可从仓库根目录运行：
 
@@ -57,8 +57,8 @@ python AttentiveClass/Source/Tools/prepare_poetry.py
 | 目录 | 内容 |
 | --- | --- |
 | `Source` | C# 源码、项目文件、独立规则测试和学习资料准备脚本 |
-| `Package` | 1.4.1 兼容补丁的模组 DLL、清单、词库和许可证 |
-| `Downloads` | 可直接分发的 1.4.1 安装压缩包 |
+| `Package` | 1.4.2 兼容补丁的模组 DLL、清单、词库和许可证 |
+| `Downloads` | 可直接分发的 1.4.2 安装压缩包 |
 | `Workshop` | 已发布的工坊文案、封面、条目 ID 和发布元数据 |
 | `docs` | 使用游戏原生 UI 渲染的设置面板和古诗词答题预览 |
 
