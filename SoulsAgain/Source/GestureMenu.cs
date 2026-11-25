@@ -32,6 +32,7 @@ namespace SoulsAgain {
    return expressionIds.Skip(1).All(id=>Tables.TbExpression.GetOrDefault(id)!=null);
   }
   void Update(){
+   if(ParryRuntime.Instance?.Enabled!=true){if(IsChoosing)Close(false);return;}
    if(opening!=null){
     if(!Application.isFocused||!ParryRuntime.Eligible(ParryRuntime.Local)||Input.GetKeyDown(KeyCode.Escape)){Close(false);return;}
     if(!Input.GetKey(KeyCode.F2))Close(true);
@@ -40,7 +41,7 @@ namespace SoulsAgain {
    if(Input.GetKeyDown(KeyCode.F2)&&ParryRuntime.Eligible(ParryRuntime.Local)&&ParryRuntime.Local.GetComponent<StudentExpressionComponent>()?.CanOpenWheel()==true&&SingletonT<UIManager>.Instance.GetOpenUI(EUIWindowType.Expression)==null)Open();
   }
   public static async void Open(){
-   if(opening!=null||ParryRuntime.Instance?.SettingsUi?.IsOpen==true)return;
+   if(ParryRuntime.Instance?.Enabled!=true||opening!=null||ParryRuntime.Instance?.SettingsUi?.IsOpen==true)return;
    if(!ResolveExpressions()){ParryRuntime.Notify("暂时无法载入原版手势");return;}
    var token=new CancellationTokenSource();opening=token;
    try{

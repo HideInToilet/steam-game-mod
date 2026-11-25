@@ -20,7 +20,7 @@ namespace SoulsAgain {
   public int ActiveCount=>flights.Count;
   static Vector3 Chest(Unit u)=>u.Position+Vector3.up*1.15f;
   public void Reflect(Unit student,Unit teacher,byte kind){
-   if(!NetworkServer.active||student==null||teacher==null)return;
+   if(!NetworkServer.active||ParryRuntime.Instance?.Enabled!=true||student==null||teacher==null)return;
    var origin=Chest(student);var delta=Chest(teacher)-origin;
    if(kind==1)StopIncomingSlash(teacher,origin);
    if(!ParryRuntime.Instance.Settings.reflectAttacks)return;
@@ -36,7 +36,7 @@ namespace SoulsAgain {
    TeacherSlashProjectile.ApplyEnd(ended);MonoSingletonT<RoomManager>.Instance.BroadcastToAllExceptHost(ended);
   }
   public static bool StunTeacher(Unit teacher,ulong student){
-   if(!NetworkServer.active||!ParryRuntime.Instance.Settings.reflectAttacks||teacher==null||!teacher.isActived||teacher.IsDead||!teacher.IsTeacher)return false;
+   if(!NetworkServer.active||ParryRuntime.Instance?.Enabled!=true||!ParryRuntime.Instance.Settings.reflectAttacks||teacher==null||!teacher.isActived||teacher.IsDead||!teacher.IsTeacher)return false;
    float duration=ParryRuntime.Instance.Settings.teacherStunSeconds;
    if(teacher.GetComponent<TeacherStunComponent>()?.TryGetProjectileStun(duration)!=true)return false;
    // The native projectile-hit message applies teacher control and visuals on unmodded clients too.
@@ -45,6 +45,7 @@ namespace SoulsAgain {
    return true;
   }
   public void Apply(ParryReturn message){
+   if(ParryRuntime.Instance?.Enabled!=true)return;
    if(message.ended){Remove(message.id);return;}
    if(flights.ContainsKey(message.id)||message.kind>3||!SphereSweep.IsFinite(message.origin)||!SphereSweep.IsFinite(message.direction)||message.direction.sqrMagnitude<.9f)return;
    var classroom=MonoSingletonT<ClassroomManager>.Instance;
@@ -78,6 +79,8 @@ namespace SoulsAgain {
   void FixedUpdate(){if(NetworkServer.active)Advance(Time.fixedDeltaTime,true);}
   void Update(){if(!NetworkServer.active)Advance(Time.deltaTime,false);}
   void Advance(float dt,bool authority){
+   if(flights.Count==0)return;
+   if(ParryRuntime.Instance?.Enabled!=true){Clear();return;}
    foreach(var f in flights.Values.ToArray()){
     var classroom=MonoSingletonT<ClassroomManager>.Instance;
     if(!NetworkClient.isConnected&&!NetworkServer.active||classroom.currentFloor!=f.floor||classroom.curState!=f.state){Finish(f,authority);continue;}

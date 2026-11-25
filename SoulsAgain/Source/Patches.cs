@@ -5,6 +5,13 @@ using Mirror;
 using UnityEngine;
 
 namespace SoulsAgain {
+ [HarmonyPatch(typeof(StudentExpressionComponent),"CanPlayExpression",new[]{typeof(cfg.Expression)})]
+ static class ExpressionDuringGuard {
+  static void Postfix(StudentExpressionComponent __instance,ref bool __result){
+   if(__result && __instance.owner!=null && ParryRuntime.Instance?.IsGuardSlowed(__instance.owner.UID)==true)
+    __result=false;
+  }
+ }
  [HarmonyPatch(typeof(ProjectileComponent),nameof(ProjectileComponent.OnTriggerEnter),new[]{typeof(Unit),typeof(Collider)})]
  static class ChalkVisualContext {
   internal static bool Active;
@@ -39,7 +46,7 @@ namespace SoulsAgain {
  [HarmonyPatch(typeof(StudentStunComponent),nameof(StudentStunComponent.TryGetProjectileStun))]
  static class ParryProjectile {static bool Prefix(StudentStunComponent __instance,ref bool __result){if(ParryRuntime.Instance?.Intercept(__instance.owner,EStunType.Sword)!=true)return true;__result=false;return false;}}
  [HarmonyPatch(typeof(StudentStunComponent),nameof(StudentStunComponent.InterruptStun))]
- static class Interrupted {static void Prefix(StudentStunComponent __instance){if(__instance.owner!=null)ParryRuntime.Instance?.ClearUnit(__instance.owner.UID);}}
+ static class Interrupted {static void Prefix(StudentStunComponent __instance){if(__instance.owner!=null)ParryRuntime.Instance?.InterruptUnit(__instance.owner.UID);}}
  [HarmonyPatch(typeof(StudentStunComponent),nameof(StudentStunComponent.OnStunFinished))]
  static class Recovery {
   static void Prefix(StudentStunComponent __instance,out bool __state)=>__state=__instance.isStuned;

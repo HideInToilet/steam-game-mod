@@ -11,6 +11,7 @@ namespace SoulsAgain {
  [Serializable] public sealed class PersonalAudioSettings {
   public string sound=SuccessAudio.DefaultSound;
   public float volume=.65f;
+  public bool shareNearby=true;
   public PersonalAudioSettings Copy()=>(PersonalAudioSettings)MemberwiseClone();
  }
  public sealed class SuccessAudio:MonoBehaviour {
@@ -22,6 +23,14 @@ namespace SoulsAgain {
    ("voice/same-age","我原本没想降维打击"),("voice/next","你不行，下一个"),
    ("voice/underdog","以下犯上"),("voice/hit-me","打我呀，笨蛋")
   };
+  public const byte SilentId=255;
+  public byte SharedVoice(){
+   if(!Settings.shareNearby)return 0;
+   if(Settings.sound==Silent)return SilentId;
+   return (byte)(Array.FindIndex(Voices,voice=>voice.key==Settings.sound)+1);
+  }
+  public static bool ValidSharedVoice(byte id)=>id<=Voices.Length||id==SilentId;
+  public AudioClip SharedClip(byte id)=>id>0&&id<=Voices.Length&&clips.TryGetValue(Voices[id-1].key,out var clip)?clip:null;
   public string[] Choices=>Voices.Select(v=>v.key).Concat(new[]{Silent,Metal})
    .Concat(clips.Keys.Where(k=>!k.StartsWith("voice/",StringComparison.Ordinal)).OrderBy(k=>k,StringComparer.Ordinal)).ToArray();
   public static string Name(string key){

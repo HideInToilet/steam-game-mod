@@ -19,7 +19,8 @@ namespace SoulsAgain {
    go.AddComponent<ParryRuntime>().Initialize(ctx);
    new Harmony("soulsagain.parry").PatchAll(typeof(Entry).Assembly);
    ParryNetwork.RegisterServer();ParryNetwork.RegisterClient();
-   ctx.Log("又是类魂？"+ParryNetwork.Version+" 已加载：右键精确格挡，F5 设置，房主与使用者安装。");
+   var hotkey=ParryRuntime.Instance.Hotkey.Current;
+   ctx.Log("又是类魂？"+ParryNetwork.Version+" 已加载：右键精确格挡，"+(hotkey==KeyCode.None?"Esc 菜单设置":hotkey+" / Esc 菜单设置")+"，公开房需全员启用同版模组。");
   }
  }
  public sealed class ParryRuntime:MonoBehaviour {
@@ -27,11 +28,14 @@ namespace SoulsAgain {
   public static Unit Local=>MonoSingletonT<UnitManager>.IsSingletonActive()?MonoSingletonT<UnitManager>.Instance.localPlayer:null;
   public static Unit Find(ulong id)=>MonoSingletonT<UnitManager>.IsSingletonActive()?MonoSingletonT<UnitManager>.Instance.GetUnitByUID(id):null;
   public static double Now=>NetworkTime.time;
-  public bool HostReady {get;private set;}
+  NetworkConnectionToServer grantedBy,settingsFrom,advertisedBy,sessionConnection;
+  bool roomAllowed;
+  public bool HostReady=>NetworkClient.isConnected&&grantedBy!=null&&ReferenceEquals(grantedBy,NetworkClient.connection);
+  readonly Dictionary<ulong,StaminaPool> stamina=new Dictionary<ulong,StaminaPool>();
   public ParrySettings Settings {get;private set;}=new ParrySettings();
   ParrySettings localSettings=new ParrySettings();
   string configPath;
-  bool settingsReceived;
+  public SettingsHotkey Hotkey {get;private set;}
   public NativeParrySettingsUi SettingsUi {get;private set;}
   public SuccessAudio SuccessAudio {get;private set;}
   public bool CanEditSettings=>ParrySettings.MayEdit(NetworkServer.active,NetworkClient.isConnected);
@@ -43,6 +47,7 @@ namespace SoulsAgain {
   readonly HashSet<ulong> holding=new HashSet<ulong>();
   readonly Dictionary<ulong,double> guardUntil=new Dictionary<ulong,double>();
   public ParryPresentation Presentation;
+  readonly Dictionary<ulong,byte> sharedVoices=new Dictionary<ulong,byte>();
   readonly Dictionary<ulong,byte> gestures=new Dictionary<ulong,byte>();
   public byte GestureFor(ulong id)=>gestures.TryGetValue(id,out var gesture)?gesture:(byte)0;
   bool wasConnected,wasServer,pressed;
@@ -57,7 +62,41 @@ namespace SoulsAgain {
   public static ulong AttackTeacher;
   public static byte AttackVisual=1;
   public ReturnProjectiles Returns;
-  public bool Enabled=>NetworkServer.active || HostReady;
+  public bool Enabled=>NetworkServer.active?RoomAllowsParry():HostReady;
+  bool RoomAllowsParry(){
+   if(!MonoSingletonT<RoomManager>.IsSingletonActive()||MonoSingletonT<RoomManager>.Instance.CurrentRoom==null||!MonoSingletonT<NetManager>.IsSingletonActive())return false;
+   if(MonoSingletonT<NetManager>.Instance.IsPrivateRoom)return true;
+   foreach(var pair in NetworkServer.connections){
+    if(pair.Value==NetworkServer.localConnection)continue;
+    if(!peers.TryGetValue(pair.Key,out var peer)||!ReferenceEquals(peer,pair.Value))return false;
+   }
+   return true;
+  }
+  void RefreshRoomAccess(){
+   bool allowed=RoomAllowsParry();
+   if(roomAllowed==allowed)return;
+   roomAllowed=allowed;
+   if(!allowed)ClearGameplay();
+   foreach(var peer in peers.Values)if(IsCurrent(peer))SendAccess(peer);
+  }
+  static bool IsCurrent(NetworkConnectionToClient peer)=>peer!=null&&peer!=NetworkServer.localConnection&&NetworkServer.connections.TryGetValue(peer.connectionId,out var live)&&ReferenceEquals(peer,live);
+  void SendAccess(NetworkConnectionToClient peer)=>peer.Send(new ParryEvent{kind=roomAllowed?(byte)0:(byte)5});
+  void TrackClientSession(){
+   if(NetworkServer.active||!NetworkClient.isConnected)return;
+   var current=NetworkClient.connection;
+   if(sessionConnection!=null&&!ReferenceEquals(current,sessionConnection))ResetSession();
+   sessionConnection=current;
+  }
+  public void AdvertisedByCurrentHost(){if(!NetworkServer.active&&NetworkClient.isConnected){TrackClientSession();advertisedBy=NetworkClient.connection;nextDiscovery=0;}}
+  StaminaPool Pool(ulong id)=>stamina.TryGetValue(id,out var pool)?pool:new StaminaPool(Settings.staminaMaximum,Now);
+  public double AvailableStamina(ulong id)=>Pool(id).Available(Now,Settings.staminaMaximum);
+  public void ApplyEnergy(ParryEnergy m){
+   if(Enabled&&Settings.staminaEnabled&&m.student!=0&&!double.IsNaN(m.value)&&m.value>=0&&m.value<=Settings.staminaMaximum&&!double.IsNaN(m.regenFrom)&&!double.IsInfinity(m.regenFrom))stamina[m.student]=new StaminaPool(m.value,m.regenFrom);
+  }
+  void SyncEnergy(NetworkConnectionToClient peer,ulong id){
+   if(id==0||!IsCurrent(peer)||!stamina.TryGetValue(id,out var pool))return;
+   peer.Send(new ParryEnergy{student=id,value=pool.Value,regenFrom=pool.RegenFrom});
+  }
   public static bool Eligible(Unit u)=>u!=null&&u.isActived&&u.IsStudent&&!u.IsDead&&!u.IsStun&&!u.IsBeControlled()&&!(u.GetComponent<InputComponent>()?.IsControlLocked??false);
   public void Initialize(ModContext ctx) {
    Instance=this;Directory.CreateDirectory(ctx.ConfigDirectory);configPath=Path.Combine(ctx.ConfigDirectory,"settings.json");
@@ -65,8 +104,9 @@ namespace SoulsAgain {
    catch(Exception e){Debug.LogWarning("[SoulsAgain] 无法读取设置，使用默认值，原文件保留："+e.Message);Settings=new ParrySettings();}
    localSettings=Settings.Copy();if(!File.Exists(configPath))WriteSettings(configPath,Settings);
    SuccessAudio=gameObject.AddComponent<SuccessAudio>();SuccessAudio.Initialize(ctx.ConfigDirectory,ctx.ModDirectory);
+   Hotkey=new SettingsHotkey(ctx.ConfigDirectory);
    SettingsUi=new NativeParrySettingsUi(this);
-   Presentation=gameObject.AddComponent<ParryPresentation>();Presentation.Initialize(ctx.ModDirectory);Returns=gameObject.AddComponent<ReturnProjectiles>();gameObject.AddComponent<GestureMenu>();
+   Presentation=gameObject.AddComponent<ParryPresentation>();Presentation.Initialize(ctx.ModDirectory);Returns=gameObject.AddComponent<ReturnProjectiles>();gameObject.AddComponent<StaminaHud>();gameObject.AddComponent<GestureMenu>();
   }
   public static void WriteSettings(string path,object value){
    File.WriteAllText(path+".tmp",JsonConvert.SerializeObject(value,Formatting.Indented));
@@ -77,18 +117,26 @@ namespace SoulsAgain {
    try{
     var next=proposed.Copy();next.Validate();
     if(JsonConvert.SerializeObject(next)==JsonConvert.SerializeObject(Settings))return true;
-    if(holding.Count>0||failed.Count>0||slows.Values.Any(t=>t>Now)||guardUntil.Values.Any(t=>t>Now)||Guards.Values.Any(g=>g.Held||Now<g.PressedAt+Math.Max(Settings.rearmSeconds,GuardState.AttemptDuration))||Returns.ActiveCount>0||
-       (MonoSingletonT<UnitManager>.IsSingletonActive()&&MonoSingletonT<UnitManager>.Instance.unitsDict.Values.Any(u=>u!=null&&u.IsTeacher&&u.GetComponent<TeacherStunComponent>()?.IsStunned==true))){
+    var old=Settings;
+    var sameCombat=old.Copy();sameCombat.staminaEnabled=next.staminaEnabled;sameCombat.staminaMaximum=next.staminaMaximum;
+    bool combatChanged=JsonConvert.SerializeObject(sameCombat)!=JsonConvert.SerializeObject(next);
+    if(combatChanged&&(holding.Count>0||failed.Count>0||slows.Values.Any(t=>t>Now)||guardUntil.Values.Any(t=>t>Now)||Guards.Values.Any(g=>g.Held||Now<g.RearmAt||Now<g.PressedAt+GuardState.AttemptDuration)||Returns.ActiveCount>0||
+       (MonoSingletonT<UnitManager>.IsSingletonActive()&&MonoSingletonT<UnitManager>.Instance.unitsDict.Values.Any(u=>u!=null&&u.IsTeacher&&u.GetComponent<TeacherStunComponent>()?.IsStunned==true)))){
      Notify("请等本次招架和眩晕结束后再修改规则");return false;
     }
-    WriteSettings(configPath,next);localSettings=next.Copy();Settings=next;Guards.Clear();facing.Clear();
-    foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(new ParrySettingsMessage{settings=Settings});
+    WriteSettings(configPath,next);localSettings=next.Copy();Settings=next;
+    if(combatChanged){Guards.Clear();facing.Clear();}
+    if(!next.staminaEnabled||!old.staminaEnabled)stamina.Clear();
+    else if(old.staminaMaximum!=next.staminaMaximum)
+     foreach(var id in stamina.Keys.ToArray())stamina[id]=stamina[id].Resize(Now,old.staminaMaximum,next.staminaMaximum);
+    foreach(var peer in peers.Values)if(IsCurrent(peer)){peer.Send(new ParrySettingsMessage{settings=Settings});if(next.staminaEnabled)SyncEnergy(peer,Sender(peer));}
     Notify("招架设置已保存并同步");return true;
    }catch(Exception e){Debug.LogWarning("[SoulsAgain] 保存设置失败："+e);Notify("设置未保存："+e.Message);return false;}
   }
   public void ApplySettings(ParrySettings received){
    if(NetworkServer.active)return;
-   try{var next=received?.Copy()??throw new ArgumentException("房主设置为空");next.Validate();Settings=next;settingsReceived=true;SettingsUi?.RefreshFromHost();}
+   TrackClientSession();
+   try{var next=received?.Copy()??throw new ArgumentException("房主设置为空");next.Validate();if(!next.staminaEnabled||next.staminaMaximum!=Settings.staminaMaximum)stamina.Clear();Settings=next;settingsFrom=NetworkClient.connection;SettingsUi?.RefreshFromHost();}
    catch(Exception e){Debug.LogWarning("[SoulsAgain] 忽略无效房主设置："+e.Message);}
   }
   void Update() {
@@ -96,8 +144,9 @@ namespace SoulsAgain {
    if((wasConnected&&!connected)||wasServer!=NetworkServer.active){ResetSession();}
    if(connected&&!wasConnected)connectedAt=Clock;
    wasConnected=connected;wasServer=NetworkServer.active;
-   SettingsUi?.Tick();
+   TrackClientSession();SettingsUi?.Tick();
    if(!connected)return;
+   if(NetworkServer.active)RefreshRoomAccess();
    if(Clock>=nextDiscovery){nextDiscovery=Clock+1;Discover();}
    var local=Local;
    if(local==null)return;
@@ -135,13 +184,13 @@ namespace SoulsAgain {
     }
    }
    if(NetworkServer.active)return;
-   if(advertised==ParryNetwork.Version){
+   if(advertised==ParryNetwork.Version||(advertisedBy!=null&&ReferenceEquals(advertisedBy,NetworkClient.connection))){
     if(NetworkClient.ready&&Clock-lastHello>=(HostReady?10:2)){
      lastHello=Clock;NetworkClient.Send(new ParryHello{version=ParryNetwork.Version});Status("Checking host capability via "+route+" version="+advertised);
     }
    }else{
     Status("Waiting for compatible host via "+route+" advertised="+(advertised??"none"));
-    if(!missingHostNotice&&Local!=null&&Clock-connectedAt>8){
+    if(!missingHostNotice&&Local!=null&&MonoSingletonT<NetManager>.Instance.IsPrivateRoom&&Clock-connectedAt>8){
      missingHostNotice=true;
      Notify(string.IsNullOrEmpty(advertised)?"又是类魂？尚未识别房主模组，请确认房主已更新并启用":"又是类魂？版本不一致，请和房主一起更新到 "+ParryNetwork.Version);
     }
@@ -149,62 +198,86 @@ namespace SoulsAgain {
   }
   ulong Sender(NetworkConnectionToClient c)=>c==null||c==NetworkServer.localConnection?Local?.UID??0:MonoSingletonT<RoomManager>.Instance.GetPlayerUIDByConnection(c);
   public void Hello(NetworkConnectionToClient c,ParryHello m) {
-   if(!NetworkServer.active||c==null||m.version!=ParryNetwork.Version)return;
+   if(!NetworkServer.active||!IsCurrent(c)||m.version!=ParryNetwork.Version)return;
    bool first=!peers.TryGetValue(c.connectionId,out var previous)||previous!=c;
-   peers[c.connectionId]=c;c.Send(new ParrySettingsMessage{settings=Settings});c.Send(new ParryEvent{kind=0});
-   if(first){Debug.Log("[SoulsAgain] Peer ready connection="+c.connectionId+" version="+m.version);foreach(var id in holding)c.Send(new ParryEvent{kind=1,student=id,held=true,gesture=GestureFor(id)});}
+   peers[c.connectionId]=c;c.Send(new ParrySettingsMessage{settings=Settings});
+   bool wasAllowed=roomAllowed;RefreshRoomAccess();if(wasAllowed==roomAllowed)SendAccess(c);
+   if(roomAllowed&&Settings.staminaEnabled)SyncEnergy(c,Sender(c));
+   if(first){Debug.Log("[SoulsAgain] Peer ready connection="+c.connectionId+" version="+m.version);if(roomAllowed)foreach(var id in holding)c.Send(new ParryEvent{kind=1,student=id,held=true,gesture=GestureFor(id)});}
   }
   public void SendInput(bool held) {
+   if(!Enabled||Local==null)return;
    var camera=MonoSingletonT<SceneManager>.IsSingletonActive()?MonoSingletonT<SceneManager>.Instance.MainCamera:null;
-   var msg=new ParryInput{sequence=++inputSequence,held=held,time=NetworkTime.predictedTime,gesture=GestureMenu.Selected,forward=camera!=null?camera.transform.forward:Local.transform.forward};
+   var msg=new ParryInput{sequence=++inputSequence,held=held,time=NetworkTime.predictedTime,gesture=GestureMenu.Selected,sharedVoice=SuccessAudio.SharedVoice(),forward=camera!=null?camera.transform.forward:Local.transform.forward};
    if(NetworkServer.active)Input(NetworkServer.localConnection,msg);else if(HostReady)NetworkClient.Send(msg);
-   if(!NetworkServer.active)Apply(new ParryEvent{kind=1,student=Local.UID,held=held,gesture=GestureMenu.Selected});
+   if(!NetworkServer.active&&!Settings.staminaEnabled)Apply(new ParryEvent{kind=1,student=Local.UID,held=held,gesture=GestureMenu.Selected});
   }
   public void Input(NetworkConnectionToClient c,ParryInput m) {
-   if(!NetworkServer.active || (c!=null&&c!=NetworkServer.localConnection&&(!peers.TryGetValue(c.connectionId,out var peer)||peer!=c)))return;
+   if(!NetworkServer.active || !Enabled || (c!=null&&c!=NetworkServer.localConnection&&(!peers.TryGetValue(c.connectionId,out var peer)||peer!=c)))return;
    if(!GestureMenu.Valid(m.gesture))return;
    ulong id=Sender(c);var u=Find(id);
    if(!Eligible(u)){if(Guards.TryGetValue(id,out var old))old.Cancel();return;}
    if(!Guards.TryGetValue(id,out var state))Guards[id]=state=new GuardState(Settings);
    if(float.IsNaN(m.forward.sqrMagnitude)||float.IsInfinity(m.forward.sqrMagnitude)||m.forward.sqrMagnitude<.5f||m.forward.sqrMagnitude>1.5f)return;
-   bool accepted=state.Receive(m.sequence,m.held,m.time,Now);
+   double now=Now,previousPress=state.PressedAt;
+   var pool=Pool(id);
+   bool canPay=!Settings.staminaEnabled||pool.Available(now,Settings.staminaMaximum)>=StaminaPool.Cost;
+   bool accepted=state.Receive(m.sequence,m.held,m.time,now,canPay);
+   if(Settings.staminaEnabled&&accepted&&state.PressedAt!=previousPress){
+    stamina[id]=pool.Spend(now,Settings.staminaMaximum);SyncEnergy(c,id);
+   }
+   if(!m.held&&!holding.Contains(id))return;
    facing[id]=m.forward.normalized;
-   if(accepted){Broadcast(new ParryEvent{kind=1,student=id,held=m.held,gesture=m.gesture});if(m.held)Debug.Log("[SoulsAgain] Guard accepted student="+id+" ageMs="+Math.Round((Now-m.time)*1000));}
+   if(accepted){if(m.held)sharedVoices[id]=SoulsAgain.SuccessAudio.ValidSharedVoice(m.sharedVoice)?m.sharedVoice:(byte)0;Broadcast(new ParryEvent{kind=1,student=id,held=m.held,gesture=m.gesture});if(m.held)Debug.Log("[SoulsAgain] Guard accepted student="+id+" ageMs="+Math.Round((Now-m.time)*1000));}
    else if(m.sequence>state.Sequence&&Clock>=nextDiagnostic){nextDiagnostic=Clock+3;Debug.LogWarning("[SoulsAgain] Guard rejected student="+id+" ageMs="+Math.Round((Now-m.time)*1000));}
   }
   public bool Intercept(Unit student,EStunType attack) {
-   if(!NetworkServer.active||!Eligible(student)||(attack!=EStunType.Chalk&&attack!=EStunType.Sword)||!Guards.TryGetValue(student.UID,out var guard))return false;
+   if(!NetworkServer.active||!Enabled||!Eligible(student)||(attack!=EStunType.Chalk&&attack!=EStunType.Sword)||!Guards.TryGetValue(student.UID,out var guard))return false;
    var teacher=Find(AttackTeacher);
    if(teacher==null||!teacher.IsTeacher)return false;
    var direction=teacher.Position-student.Position;direction.y=0;
    var forward=facing.TryGetValue(student.UID,out var value)?value:student.transform.forward;forward.y=0;
    bool faces=direction.sqrMagnitude<.01f||Vector3.Dot(forward.normalized,direction.normalized)>=.0f;
    var outcome=guard.Hit(Now,faces);
-   if(outcome==GuardOutcome.Perfect){Broadcast(new ParryEvent{kind=2,student=student.UID,attack=(byte)attack});Returns.Reflect(student,teacher,attack==EStunType.Chalk?(byte)0:AttackVisual);return true;}
+   if(outcome==GuardOutcome.Perfect){Broadcast(new ParryEvent{kind=2,student=student.UID,attack=(byte)attack,sharedVoice=sharedVoices.TryGetValue(student.UID,out var voice)?voice:(byte)0});Returns.Reflect(student,teacher,attack==EStunType.Chalk?(byte)0:AttackVisual);return true;}
    if(outcome==GuardOutcome.Failed){failed.Add(student.UID);Broadcast(new ParryEvent{kind=3,student=student.UID,attack=(byte)attack});}
    guard.Cancel();return false;
   }
   public void Recovered(Unit student) {
-   if(student!=null&&failed.Remove(student.UID)&&student.isActived&&!student.IsDead){slows[student.UID]=Now+Settings.failedSlowSeconds; if(NetworkServer.active)Broadcast(new ParryEvent{kind=4,student=student.UID});}
+   if(Enabled&&student!=null&&failed.Remove(student.UID)&&student.isActived&&!student.IsDead){slows[student.UID]=Now+Settings.failedSlowSeconds; if(NetworkServer.active)Broadcast(new ParryEvent{kind=4,student=student.UID});}
   }
-  public bool Slowed(ulong id)=>slows.TryGetValue(id,out var until)&&Now<until;
-  public bool IsHolding(ulong id)=>holding.Contains(id);
-  public bool IsGuardSlowed(ulong id)=>holding.Contains(id)||(guardUntil.TryGetValue(id,out var end)&&Now<end);
+  public bool Slowed(ulong id)=>Enabled&&slows.TryGetValue(id,out var until)&&Now<until;
+  public bool IsHolding(ulong id)=>Enabled&&holding.Contains(id);
+  public bool IsGuardSlowed(ulong id)=>Enabled&&(holding.Contains(id)||(guardUntil.TryGetValue(id,out var end)&&Now<end));
   public float MovementMultiplier(ulong id)=>IsGuardSlowed(id)?Settings.guardSpeedMultiplier:Slowed(id)?Settings.failedSpeedMultiplier:1f;
-  public void ClearUnit(ulong id){Guards.Remove(id);gestures.Remove(id);facing.Remove(id);failed.Remove(id);slows.Remove(id);holding.Remove(id);guardUntil.Remove(id);Presentation?.Release(id);}
-  public void BroadcastReturn(ParryReturn m){Returns.Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
-  void Broadcast(ParryEvent m) {Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
+  public void InterruptUnit(ulong id){
+   if(Guards.TryGetValue(id,out var guard))guard.Cancel();
+   sharedVoices.Remove(id);gestures.Remove(id);facing.Remove(id);failed.Remove(id);slows.Remove(id);holding.Remove(id);guardUntil.Remove(id);Presentation?.Release(id);
+  }
+  public void ClearUnit(ulong id){stamina.Remove(id);Guards.Remove(id);InterruptUnit(id);}
+  public void BroadcastReturn(ParryReturn m){if(!Enabled)return;Returns.Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
+  void Broadcast(ParryEvent m) {if(!Enabled)return;Apply(m);foreach(var peer in peers.Values)if(peer!=NetworkServer.localConnection&&peer.isReady)peer.Send(m);}
   public void Apply(ParryEvent m) {
+   if(m.kind==5){if(grantedBy!=null){grantedBy=null;ClearGameplay();}return;}
+   if(m.kind==0){
+    if(!HostReady&&settingsFrom!=null&&ReferenceEquals(settingsFrom,NetworkClient.connection)){grantedBy=settingsFrom;Status("Host handshake confirmed");Notify("又是类魂？已启用 · F2 手势 · "+(Hotkey.Current==KeyCode.None?"Esc 菜单设置":Hotkey.Current+" / Esc 设置"));}
+    return;
+   }
+   if(!Enabled)return;
    var u=Find(m.student);
    switch(m.kind){
-    case 0:if(!HostReady&&settingsReceived){HostReady=true;Status("Host handshake confirmed");Notify("又是类魂？已启用 · F2 手势 · F5 设置");}break;
     case 1:if(m.held){if(!GestureMenu.Valid(m.gesture))return;gestures[m.student]=m.gesture;holding.Add(m.student);Presentation.Pose(u,true,false,0,m.gesture);}else{holding.Remove(m.student);guardUntil[m.student]=Math.Max(guardUntil.TryGetValue(m.student,out var oldEnd)?oldEnd:0,Now+Settings.releaseRecoverySeconds);Presentation.Release(m.student);}break;
-    case 2:guardUntil[m.student]=Now+Settings.perfectRecoverySeconds;Presentation.Pose(u,false,true,m.attack,GestureFor(m.student));if(u?.isLocalPlayer==true)Notify("精确格挡！");break;
+    case 2:guardUntil[m.student]=Now+Settings.perfectRecoverySeconds;Presentation.Pose(u,false,true,m.attack,GestureFor(m.student),m.sharedVoice);if(u?.isLocalPlayer==true)Notify("精确格挡！");break;
     case 3:holding.Remove(m.student);guardUntil.Remove(m.student);failed.Add(m.student);Presentation.Failure(u);break;
     case 4:if(!failed.Contains(m.student))slows[m.student]=Now+Settings.failedSlowSeconds;break;
    }
   }
-  public void ResetSession(){SettingsUi?.Close();GestureMenu.Close(false);Returns?.Clear();HostReady=false;settingsReceived=false;Settings=localSettings.Copy();Guards.Clear();gestures.Clear();facing.Clear();peers.Clear();failed.Clear();slows.Clear();holding.Clear();guardUntil.Clear();pressed=false;inputSequence=0;lastLocal=0;nextDiscovery=0;nextPublish=0;nextDiagnostic=0;missingHostNotice=false;lastDiscoveryStatus=null;lastHello=double.NegativeInfinity;Presentation?.Clear();}
+  void ClearGameplay(){
+   GestureMenu.Close(false);Returns?.Clear();Guards.Clear();sharedVoices.Clear();gestures.Clear();facing.Clear();failed.Clear();slows.Clear();holding.Clear();guardUntil.Clear();stamina.Clear();pressed=false;Presentation?.Clear();SuccessAudio?.StopPreview();
+  }
+  public void ResetSession(){
+   SettingsUi?.Close();ClearGameplay();roomAllowed=false;sessionConnection=null;grantedBy=null;settingsFrom=null;advertisedBy=null;Settings=localSettings.Copy();peers.Clear();inputSequence=0;lastLocal=0;nextDiscovery=0;nextPublish=0;nextDiagnostic=0;missingHostNotice=false;lastDiscoveryStatus=null;lastHello=double.NegativeInfinity;
+  }
   public static void Notify(string text){if(MonoSingletonT<GameNotifyManager>.IsSingletonActive())MonoSingletonT<GameNotifyManager>.Instance.ShowCommonNotify(text,null,1.3f);}
  }
 }

@@ -14,6 +14,7 @@ namespace SoulsAgain {
   readonly Dictionary<ulong,PoseState> poses=new Dictionary<ulong,PoseState>();
   readonly Dictionary<Transform,Quaternion> restored=new Dictionary<Transform,Quaternion>();
   readonly Dictionary<Transform,Vector3> restoredPositions=new Dictionary<Transform,Vector3>();
+  readonly List<AudioSource> playing=new List<AudioSource>();
   AudioClip perfect,failed,catchSound;
   public AudioClip PreviewClip=>perfect;
   GameObject viewRoot,viewLeft,viewRight,chalk;
@@ -34,19 +35,40 @@ namespace SoulsAgain {
     }
    }
   }
-  public void Pose(Unit u,bool held,bool success,byte attack,byte gesture=0){
+  public void Pose(Unit u,bool held,bool success,byte attack,byte gesture=0,byte sharedVoice=0){
    if(u==null||!u.isActived)return;
    if(!poses.TryGetValue(u.UID,out var p))poses[u.UID]=p=new PoseState{unit=u};
    if(held&&p.success&&ParryRuntime.Now<p.until)return;
    if(held&&p.held&&!success&&p.gesture==gesture)return;
+   var expression=u.GetComponent<StudentExpressionComponent>();
+   if(expression!=null&&(expression.IsPlaying||expression.IsAwaitingExpression))
+    expression.StopExpression();
    p.started=ParryRuntime.Now;p.until=p.started+(success?ParryRuntime.Instance.Settings.perfectRecoverySeconds:.25);p.held=held;p.success=success;p.attack=attack;p.gesture=gesture;
-   if(success){if(!u.isLocalPlayer||!ParryRuntime.Instance.SuccessAudio.PlaySelected())Play(u,attack==(byte)EStunType.Chalk?catchSound:perfect);Burst(u);}
+   if(success){
+    var audio=ParryRuntime.Instance.SuccessAudio;
+    var impact=attack==(byte)EStunType.Chalk?catchSound:perfect;
+    if(u.isLocalPlayer){if(!audio.PlaySelected())Play(u,impact);}
+    else{
+     var voice=audio.SharedClip(sharedVoice);
+     if(voice!=null)PlayNearby(u,voice,audio.Settings.volume);
+     else if(sharedVoice!=SuccessAudio.SilentId)Play(u,impact);
+    }
+    Burst(u);
+   }
   }
   public void Failure(Unit u){if(u==null)return;Release(u.UID);Play(u,failed);}
+  void PlayNearby(Unit student,AudioClip clip,float volume){
+   var anchor=student.transform.Find("SoulsAgain voice");
+   if(anchor==null){
+    var go=new GameObject("SoulsAgain voice");anchor=go.transform;anchor.SetParent(student.transform,false);anchor.localPosition=Vector3.up;
+    var added=go.AddComponent<AudioSource>();added.playOnAwake=false;added.spatialBlend=1;added.rolloffMode=AudioRolloffMode.Linear;added.minDistance=2;added.maxDistance=18;added.dopplerLevel=0;
+   }
+   var source=anchor.GetComponent<AudioSource>();source.Stop();source.clip=clip;source.volume=volume;source.Play();Track(source);
+  }
   void Play(Unit u,AudioClip clip){
    if(clip==null)return;
    var go=new GameObject("Parry impact");go.transform.position=u.Position+Vector3.up;
-   var source=go.AddComponent<AudioSource>();source.clip=clip;source.volume=u.isLocalPlayer?(clip==failed?.65f:ParryRuntime.Instance.SuccessAudio.Settings.volume):.8f;source.spatialBlend=u.isLocalPlayer?0:1;source.minDistance=2;source.maxDistance=18;source.rolloffMode=AudioRolloffMode.Linear;source.Play();Destroy(go,clip.length+.1f);
+   var source=go.AddComponent<AudioSource>();source.clip=clip;source.volume=u.isLocalPlayer?(clip==failed?.65f:ParryRuntime.Instance.SuccessAudio.Settings.volume):.8f;source.spatialBlend=u.isLocalPlayer?0:1;source.minDistance=2;source.maxDistance=18;source.rolloffMode=AudioRolloffMode.Linear;source.Play();Track(source);Destroy(go,clip.length+.1f);
   }
   public void Release(ulong id){if(poses.TryGetValue(id,out var p)){p.held=false;if(!p.success)p.until=ParryRuntime.Now+ParryRuntime.Instance.Settings.releaseRecoverySeconds;}}
   void Update(){Restore();}
@@ -165,7 +187,8 @@ namespace SoulsAgain {
   }
   IEnumerator FadeSpark(GameObject go,LineRenderer line,Vector3 pos,Vector3 direction){float age=0;while(age<.18f&&go!=null){age+=Time.deltaTime;float t=age/.18f;line.SetPosition(0,pos+direction*t*.10f);line.SetPosition(1,pos+direction*(.10f+t*.10f));line.widthMultiplier=1-t;yield return null;}if(go!=null)Destroy(go);}
   void DestroyView(){if(viewRoot!=null){foreach(var mf in viewRoot.GetComponentsInChildren<MeshFilter>())if(mf.gameObject!=chalk)Destroy(mf.sharedMesh);Destroy(viewRoot);}viewRoot=viewLeft=viewRight=chalk=null;viewOwner=0;}
-  public void Clear(){Restore();poses.Clear();nativePoses.Clear();DestroyView();}
+  void Track(AudioSource source){playing.RemoveAll(item=>item==null||!item.isPlaying||item==source);playing.Add(source);}
+  public void Clear(){foreach(var source in playing)if(source!=null)source.Stop();playing.Clear();Restore();poses.Clear();nativePoses.Clear();DestroyView();}
   void OnDestroy(){Clear();foreach(var clip in new[]{perfect,failed,catchSound})if(clip!=null)Destroy(clip);if(sparkMaterial!=null)Destroy(sparkMaterial);if(chalkMaterial!=null)Destroy(chalkMaterial);}
  }
 }
