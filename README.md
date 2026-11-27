@@ -5,20 +5,20 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## 认真听讲！ / AttentiveClass
 
 - 源码、构建说明及预览：[AttentiveClass](AttentiveClass/)
-- 版本：1.4.2
-- 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
+- 版本：1.4.3
+- 平台：Worst Class Ever / 我带过的最差一届 1.2.2（构建 26965300 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879)
-- [1.4.2 安装包](AttentiveClass/Downloads/AttentiveClass-1.4.2.zip)
+- [1.4.3 安装包](AttentiveClass/Downloads/AttentiveClass-1.4.3.zip)
 
 把四六级词汇和古诗词搬进课堂。老师完整写完板书后可以点名，题目从本节已学内容中随机抽取；英语四选一，古诗词给上句、三选一下句。F4 打开原版风格的课堂设置，房主可以调整答题时间、书写时间和冷却等规则，保存后同步全房间。
 
 ## 又是类魂？ / SoulsAgain
 
 - 源码、构建说明及预览：[SoulsAgain](SoulsAgain/)
-- 版本：1.3.3
-- 平台：Worst Class Ever / 我带过的最差一届 1.1.0（构建 26723953 已验证）
+- 版本：1.3.4
+- 平台：Worst Class Ever / 我带过的最差一届 1.2.2（构建 26965300 已验证）
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156)
-- [1.3.3 安装包](SoulsAgain/Downloads/SoulsAgain-1.3.3.zip)
+- [1.3.4 安装包](SoulsAgain/Downloads/SoulsAgain-1.3.4.zip)
 
 学生按右键精确格挡老师攻击，反弹远程攻击命中老师后造成一秒眩晕。F2 使用原版轮盘选择招架手势；默认 F5 或 Esc 暂停菜单「招架设置」打开设置，可调整招架窗口、移动代价、反弹开关、老师眩晕、招架体力条、个人成功音效及设置快捷键（支持自定义或关闭）。公开房需全员启用同版模组，私人房由房主和使用弹反的学生安装同一版本即可。
 

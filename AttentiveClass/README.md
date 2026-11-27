@@ -1,10 +1,10 @@
 # 认真听讲！—— 把单词和古诗词搬进课堂
 
-**版本 1.4.2 · Worst Class Ever 1.1.0（构建 26723953）**
+**版本 1.4.3 · Worst Class Ever 1.2.2（构建 26965300）**
 
-1.4.2 修复了坐着答错题上柱后，队友看不到救人提示的问题。也可下载下方本地安装包；联机双方需使用同一版本。
+1.4.3 适配游戏 1.2.2（含 11 楼大扫除），同步新版黑板回体力倍率并更新支持版本号。也可下载下方本地安装包；联机双方需使用同一版本。
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879) · [下载本地安装包](Downloads/AttentiveClass-1.4.2.zip) · [完整玩法与配置说明](README.txt) · [验证范围](VALIDATION.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3839479879) · [下载本地安装包](Downloads/AttentiveClass-1.4.3.zip) · [完整玩法与配置说明](README.txt) · [验证范围](VALIDATION.txt)
 
 上课不听讲？老师要点名提问了。
 
@@ -57,8 +57,8 @@ python AttentiveClass/Source/Tools/prepare_poetry.py
 | 目录 | 内容 |
 | --- | --- |
 | `Source` | C# 源码、项目文件、独立规则测试和学习资料准备脚本 |
-| `Package` | 1.4.2 兼容补丁的模组 DLL、清单、词库和许可证 |
-| `Downloads` | 可直接分发的 1.4.2 安装压缩包 |
+| `Package` | 1.4.3 兼容补丁的模组 DLL、清单、词库和许可证 |
+| `Downloads` | 可直接分发的 1.4.3 安装压缩包 |
 | `Workshop` | 已发布的工坊文案、封面、条目 ID 和发布元数据 |
 | `docs` | 使用游戏原生 UI 渲染的设置面板和古诗词答题预览 |
 

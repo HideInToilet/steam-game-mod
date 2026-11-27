@@ -36,6 +36,18 @@ namespace SoulsAgain {
   static void Prefix(NetworkConnectionToClient connection,out (ulong,byte) __state){__state=(ParryRuntime.AttackTeacher,ParryRuntime.AttackVisual);ParryRuntime.AttackVisual=2;ParryRuntime.AttackTeacher=connection==null||connection==NetworkServer.localConnection?ParryRuntime.Local?.UID??0:MonoSingletonT<RoomManager>.Instance.GetPlayerUIDByConnection(connection);}
   static Exception Finalizer(Exception __exception,(ulong,byte) __state){ParryRuntime.AttackTeacher=__state.Item1;ParryRuntime.AttackVisual=__state.Item2;return __exception;}
  }
+ [HarmonyPatch(typeof(UnitMessageHandler),"ConfirmChalkImpact")]
+ static class ParryChalk {
+  static void Prefix(Unit teacher,ref ChalkHitRequest_C2S request){
+   if(teacher==null||request.UnitUID==0||ParryRuntime.Instance==null)return;
+   var chalk=ParryRuntime.Find(request.ChalkUID);
+   var projectile=chalk?.GetComponent<ProjectileComponent>();
+   if(projectile==null||chalk.backNextFrame||projectile.netData.CreaterUID!=teacher.UID||!SphereSweep.IsFinite(request.Position))return;
+   var student=ParryRuntime.Find(request.UnitUID);
+   if(student==null||!student.IsStudent)return;
+   if(ParryRuntime.Instance.Intercept(student,EStunType.Chalk))request.UnitUID=0;
+  }
+ }
  [HarmonyPatch(typeof(StudentStunComponent),nameof(StudentStunComponent.GetStun))]
  static class ParryHit {static bool Prefix(StudentStunComponent __instance,EStunType stunType)=>!(ParryRuntime.Instance?.Intercept(__instance.owner,stunType)??false);}
  [HarmonyPatch(typeof(UnitMessageHandler),nameof(UnitMessageHandler.OnTaserImpact))]

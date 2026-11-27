@@ -66,14 +66,18 @@ namespace AttentiveClass
     [HarmonyPatch(typeof(BlackBoardComponent), nameof(BlackBoardComponent.OnUpdate))]
     internal static class WritingRecoveryPatch
     {
-        static void Prefix(BlackBoardComponent __instance, float iDt, SprintEnergyAccumulator ___recoveryAccumulator)
+        private static readonly System.Reflection.MethodInfo recoveryMultiplier =
+            AccessTools.Method(AccessTools.TypeByName("LevelBalanceConfig"), "GetBlackboardRecoveryRateMultiplier", new[] { typeof(Unit) });
+        private static float Multiplier(Unit teacher) => recoveryMultiplier != null ? (float)recoveryMultiplier.Invoke(null, new object[] { teacher }) : 1f;
+
+        static void Prefix(BlackBoardComponent __instance, float iDt, SprintEnergyAccumulator ___recoveryAccumulator, Unit ___usingTeacher)
         {
             if (__instance.isUsing && (ClassroomMod.Instance?.Asking(ClassroomMod.Local?.UID ?? 0) ?? false))
                 AccessTools.Method(typeof(BlackBoardComponent), "SetUsing").Invoke(__instance, new object[] { false });
             if (!__instance.isUsing || __instance.coolDown > 0 || !ClassroomMod.InLesson || ClassroomMod.Instance?.CurrentWord == null) return;
             // The native update already recovers energy for time spent before writing completes.
             float extra = Mathf.Clamp(iDt - Mathf.Max(0, ConfigManager.LevelInteractionSetting.blackboardHoldTime - __instance.useTimeCount), 0, iDt);
-            ___recoveryAccumulator.Accumulate(extra, StudentNumBalanceConfig.GetBlackboardEnergyRecoveryPerTick() * Mathf.Clamp(ConfigManager.LevelInteractionSetting.blackboardEnergyTicksPerSecond, 1, 60));
+            ___recoveryAccumulator.Accumulate(extra, StudentNumBalanceConfig.GetBlackboardEnergyRecoveryPerTick() * Mathf.Clamp(ConfigManager.LevelInteractionSetting.blackboardEnergyTicksPerSecond, 1, 60) * Multiplier(___usingTeacher));
         }
     }
 

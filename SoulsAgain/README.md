@@ -1,8 +1,8 @@
 # 又是类魂？—— 弹反！
 
-**版本 1.3.3 · Worst Class Ever 1.1.0**
+**版本 1.3.4 · Worst Class Ever 1.2.2**
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156) · [下载本地安装包](Downloads/SoulsAgain-1.3.3.zip) · [完整玩法说明](README.txt) · [验证范围](VALIDATION.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156) · [下载本地安装包](Downloads/SoulsAgain-1.3.4.zip) · [完整玩法说明](README.txt) · [验证范围](VALIDATION.txt)
 
 老师的粉笔飞过来了，你还在躲？试试看准时机，一个右键格挡。
 
@@ -52,8 +52,8 @@ dotnet run --project SoulsAgain/Source/Tests/RulesTests.csproj -c Release
 | 目录 | 内容 |
 | --- | --- |
 | `Source` | C# 源码、项目文件及独立规则测试 |
-| `Package` | 1.3.3 DLL、清单、音效和许可证 |
-| `Downloads` | 可直接安装的 1.3.3 压缩包 |
+| `Package` | 1.3.4 DLL、清单、音效和许可证 |
+| `Downloads` | 可直接安装的 1.3.4 压缩包 |
 | `Workshop` | 已发布的文案、封面、条目 ID 和发布元数据 |
 | `docs` | 原版手势轮盘及招架动作预览 |
 

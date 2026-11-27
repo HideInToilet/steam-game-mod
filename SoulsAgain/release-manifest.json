@@ -1,5 +1,5 @@
 ﻿{
-    "version":  "1.3.3",
+    "version":  "1.3.4",
     "files":  [
                   {
                       "file":  "Audio/catch.ogg",
@@ -59,16 +59,16 @@
                   {
                       "file":  "mod.json",
                       "bytes":  822,
-                      "sha256":  "8e42bfdb24b7e59365ce8b8a22438bfc3c3a8019b4d09d27448c16cfcfa0329b"
+                      "sha256":  "6dd4d7c150284d5a3dbe245145943bfffaffae2f9e9cf46a2f77dd4f4e5e0999"
                   },
                   {
                       "file":  "SoulsAgain.dll",
-                      "bytes":  100352,
-                      "sha256":  "55926faa38014dbdecef290a6a92ede15d0fbb491b4ed8ee695939e46578dea3"
+                      "bytes":  100864,
+                      "sha256":  "851e61261648dbd488b774b2aca34bc4e0e82d5392eeea39d8510edfb37c311d"
                   }
               ],
     "archive":  {
-                    "file":  "Downloads/SoulsAgain-1.3.3.zip",
-                    "sha256":  "3bdc5da6faf282d42fc5e7f8bbc64e9e24ada62697a019e304a792890a8d3e7f"
+                    "file":  "Downloads/SoulsAgain-1.3.4.zip",
+                    "sha256":  "3bc49bcf4de6441ae2ea4d3fb81491c67df8144216efa7f59b8440534a59368e"
                 }
 }
