@@ -1,5 +1,5 @@
 displayName = Nearby Chest Crafting / 附近箱子制作
 author = liylei
-version = 1.2.0
+version = 1.2.1
 side = Both
 weakReferences = SmartSortStorage@0.1.5, MagicStorage

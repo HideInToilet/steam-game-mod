@@ -87,6 +87,10 @@ public class Tests : ModSystem
         foreach (var item in player.inventory) item.TurnToAir();
         heart.TryDeposit(Stack(ItemID.Wood,40),player);
         Main.mouseItem=new Item(); Main.playerInventory=true; Main.showItemText=false;
+        var preview = player.GetModPlayer<NearbyChestCraftingPlayer>().AddMaterialsForCrafting(out _)
+            .Single(item => item.type == ItemID.Wood);
+        preview.stack--;
+        Check(Count(heart, ItemID.Wood) == 40, "Changing a crafting preview leaves the stored item untouched");
         for (int i=0; i<Main.popupText.Length; i++) Main.popupText[i]=new PopupText();
         var workbench=Main.recipe.First(r=>r.createItem.type==ItemID.WorkBench && r.requiredItem.Any(i=>i.type==ItemID.Wood));
         Recipe.FindRecipes();

@@ -58,7 +58,7 @@ internal static class MagicStorageBridge
             for (int slot = 0; slot < items.Length; slot++) {
                 var item = items[slot];
                 if (item != null && !item.IsAir && item.stack > 0 && seen.Add(item))
-                    yield return new NearbyChestSlot(-heart.ID - 2, heart.Position.X, heart.Position.Y, slot, item.Clone());
+                    yield return new NearbyChestSlot(-heart.ID - 2, heart.Position.X, heart.Position.Y, slot, item);
             }
         }
     }

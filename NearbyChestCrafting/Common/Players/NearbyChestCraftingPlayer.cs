@@ -32,7 +32,9 @@ public sealed class NearbyChestCraftingPlayer : ModPlayer
 
 		bool previews = Player.GetModPlayer<ConfirmedCraftingPlayer>().Previews;
 		return ChestScanner.FindMaterials(Player, config.RangeInTiles)
-			.Where(s => previews || !MagicStorageBridge.IsMagic(s.ChestIndex)).Select(s => s.Item).ToList();
+			.Where(s => previews || !MagicStorageBridge.IsMagic(s.ChestIndex))
+			.Select(s => MagicStorageBridge.IsMagic(s.ChestIndex) ? s.Item.Clone() : s.Item)
+			.ToList();
 	}
 
 	internal List<NearbyChestSlot> RemoteSources() => GetUsableRemoteMaterials(NearbyChestCraftingConfig.Instance.RangeInTiles);

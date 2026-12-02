@@ -1,3 +1,7 @@
+1.2.1
+Reduced item copying when scanning Magic Storage networks and refreshing nearby materials. Crafting previews still use independent item copies.
+减少扫描魔法存储网络、刷新附近制作材料时的物品复制。制作预览仍使用独立的物品副本。
+
 1.2.0
 Added optional Magic Storage integration: nearby Storage Hearts supply materials to the vanilla crafting menu using the configured range and storage-network permissions.
 Single-player and multiplayer withdrawals use Magic Storage's native API. Entire requests are validated before withdrawal; repeated requests reuse the saved receipt. Cancelled crafts return retrieved materials.
