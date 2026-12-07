@@ -25,7 +25,7 @@ Steam 游戏模组源码集合，每个模组使用独立文件夹。
 ## Nearby Chest Crafting / 附近箱子制作
 
 - 源码：[NearbyChestCrafting](NearbyChestCrafting/)
-- 版本：1.2.0
+- 版本：1.2.1
 - 平台：Terraria / tModLoader 1.4.4
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3792716757)
 

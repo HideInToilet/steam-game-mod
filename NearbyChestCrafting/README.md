@@ -1,6 +1,6 @@
 # Nearby Chest Crafting / 附近箱子制作
 
-版本 **1.2.0**，适用于 Terraria 1.4.4 / tModLoader。打开原版背包制作栏，即可使用附近储物设施中的材料。
+版本 **1.2.1**，适用于 Terraria 1.4.4 / tModLoader。打开原版背包制作栏，即可使用附近储物设施中的材料。
 
 - 未上锁的世界箱子。
 - Magic Storage：范围内有权限访问的存储核心及其连接的材料。
