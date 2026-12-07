@@ -19,7 +19,8 @@ namespace AttentiveClass
         private static RenderTexture texture;
         private static GameObject root;
         private static Camera camera;
-        private static Text wordText, meaningText;
+        private static Text wordText, phoneticText, meaningText;
+        private static Font phoneticFont;
         private static string renderedWord;
         private static bool dirty = true;
         private static readonly FieldInfo levelWriting = typeof(BlackboardConfig).GetField("levelWriting", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -47,10 +48,30 @@ namespace AttentiveClass
             if (texture == null) CreateRenderer();
             if (dirty || renderedWord != vocabulary.word)
             {
+                bool hasPhonetic = !string.IsNullOrWhiteSpace(vocabulary.phonetic);
                 wordText.text = vocabulary.word;
                 meaningText.text = vocabulary.meaning;
-                wordText.resizeTextMaxSize = vocabulary.level == "Poetry" ? 76 : 96;
-                meaningText.resizeTextMaxSize = vocabulary.level == "Poetry" ? 76 : 52;
+                phoneticText.gameObject.SetActive(hasPhonetic);
+                if (hasPhonetic)
+                {
+                    phoneticText.text = "/" + vocabulary.phonetic + "/";
+                    wordText.rectTransform.anchoredPosition = new Vector2(0, 118);
+                    wordText.rectTransform.sizeDelta = new Vector2(920, 128);
+                    wordText.resizeTextMaxSize = 88;
+                    meaningText.rectTransform.anchoredPosition = new Vector2(0, -108);
+                    meaningText.rectTransform.sizeDelta = new Vector2(900, 136);
+                    meaningText.resizeTextMaxSize = 48;
+                }
+                else
+                {
+                    phoneticText.text = "";
+                    wordText.rectTransform.anchoredPosition = new Vector2(0, 60);
+                    wordText.rectTransform.sizeDelta = new Vector2(920, 160);
+                    wordText.resizeTextMaxSize = vocabulary.level == "Poetry" ? 76 : 96;
+                    meaningText.rectTransform.anchoredPosition = new Vector2(0, -105);
+                    meaningText.rectTransform.sizeDelta = new Vector2(900, 150);
+                    meaningText.resizeTextMaxSize = vocabulary.level == "Poetry" ? 76 : 52;
+                }
                 Canvas.ForceUpdateCanvases();
                 camera.Render();
                 renderedWord = vocabulary.word; dirty = false;
@@ -99,17 +120,22 @@ namespace AttentiveClass
             canvasObject.transform.SetParent(root.transform, false);
             var canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = camera; canvas.planeDistance = 10;
-            wordText = AddText(canvasObject.transform, new Vector2(0, 60), new Vector2(920, 160), 96);
-            meaningText = AddText(canvasObject.transform, new Vector2(0, -105), new Vector2(900, 150), 52);
+            wordText = AddText(canvasObject.transform, new Vector2(0, 60), new Vector2(920, 160), 96, NativeQuizUi.GameFont, Color.white, 28);
+            phoneticText = AddText(canvasObject.transform, new Vector2(0, 14), new Vector2(900, 68), 44, PhoneticFont, new Color(.88f, .93f, .98f, .95f), 24);
+            phoneticText.gameObject.SetActive(false);
+            meaningText = AddText(canvasObject.transform, new Vector2(0, -105), new Vector2(900, 150), 52, NativeQuizUi.GameFont, Color.white, 28);
         }
 
-        private static Text AddText(Transform parent, Vector2 position, Vector2 size, int fontSize)
+        private static Font PhoneticFont => phoneticFont ?? (phoneticFont =
+            Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Arial", "Calibri", "Microsoft YaHei" }, 44) ?? NativeQuizUi.GameFont);
+
+        private static Text AddText(Transform parent, Vector2 position, Vector2 size, int fontSize, Font font, Color color, int minSize)
         {
             var obj = new GameObject("ChalkText", typeof(RectTransform), typeof(Text)); obj.layer = 31;
             obj.transform.SetParent(parent, false);
-            var text = obj.GetComponent<Text>(); text.font = NativeQuizUi.GameFont;
-            text.fontSize = fontSize; text.resizeTextForBestFit = true; text.resizeTextMinSize = 28; text.resizeTextMaxSize = fontSize;
-            text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.raycastTarget = false;
+            var text = obj.GetComponent<Text>(); text.font = font;
+            text.fontSize = fontSize; text.resizeTextForBestFit = true; text.resizeTextMinSize = minSize; text.resizeTextMaxSize = fontSize;
+            text.alignment = TextAnchor.MiddleCenter; text.color = color; text.raycastTarget = false;
             text.supportRichText = false;
             text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(.5f, .5f);
             text.rectTransform.anchoredPosition = position; text.rectTransform.sizeDelta = size;

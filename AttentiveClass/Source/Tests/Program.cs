@@ -85,6 +85,7 @@ for (int i = 0; i < deck.Count; i++)
     Check(choices.Length == 4 && choices.Distinct().Count() == 4, "four distinct options");
     Check(correct >= 0 && correct < 4 && choices[correct] == word.meaning, "exactly one dictionary answer");
     Check(word.word == word.word.ToLowerInvariant() && !string.IsNullOrWhiteSpace(word.pos), "dictionary spelling and POS are normalized");
+    Check(!string.IsNullOrWhiteSpace(word.phonetic) && word.phonetic.Length <= 24 && System.Text.RegularExpressions.Regex.IsMatch(word.phonetic, @"^[a-z ()ˈˌːæðŋɑɒɔəɛɡɪʃʊʌʒθɜ]+$"), "dictionary entry has clean IPA phonetic");
     Check(word.meaning.Length <= 24 && word.meaning.Split('；').Length <= 3 && !System.Text.RegularExpressions.Regex.IsMatch(word.meaning, @"^[a-z]+\."), "short definitions have no visible POS clue");
     var cohort = vocab.Where(w => w.pos == word.pos && w.level == word.level).ToArray();
     Check(choices.All(c => cohort.Any(w => w.meaning == c)), "all distractors have matching level and POS");
@@ -102,23 +103,123 @@ var sample = vocab.Where(w => w.level == "CET4" && w.pos == "n").Take(30).ToArra
 var reviewDeck = new VocabularyDeck(sample, 17);
 reviewDeck.RecordMistake(sample[0].word);
 int repeats = 0; string lastWord = null;
-for (int i = 0; i < 2000; i++)
+for (int lessonIdx = 0; lessonIdx < 200; lessonIdx++)
 {
-    string next = reviewDeck.Next().word;
-    Check(next != lastWord, "review draw does not immediately repeat a word");
-    if (next == sample[0].word) repeats++;
-    lastWord = next;
+    reviewDeck.StartLesson();
+    var seenInLesson = new System.Collections.Generic.HashSet<string>();
+    for (int step = 0; step < 10; step++)
+    {
+        string next = reviewDeck.Next().word;
+        Check(next != lastWord, "review draw does not immediately repeat a word");
+        Check(seenInLesson.Add(next), "review draw does not repeat a word within the same lesson");
+        if (next == sample[0].word) repeats++;
+        lastWord = next;
+    }
 }
-Check(repeats > 200, "missed words appear more often than the base deck rate");
+Check(repeats > 90 && repeats < 400, "missed words appear more often than the base deck rate without dominating draws");
 int ReviewCount(int intensity)
 {
     var pool = new VocabularyDeck(sample, 29, wrongWordWeight: intensity);
     foreach (var word in sample.Take(5)) pool.RecordMistake(word.word);
     var wrong = sample.Take(5).Select(w => w.word).ToHashSet();
-    return Enumerable.Range(0, 5000).Count(_ => wrong.Contains(pool.Next().word));
+    int hits = 0;
+    for (int lessonIdx = 0; lessonIdx < 500; lessonIdx++)
+    {
+        pool.StartLesson();
+        for (int step = 0; step < 10; step++)
+            if (wrong.Contains(pool.Next().word)) hits++;
+    }
+    return hits;
 }
-Check(ReviewCount(10) > ReviewCount(2) + 1000, "review intensity increases missed-word frequency");
-Check(ReviewCount(1) < 1000, "review intensity one preserves ordinary rotation");
+int r1 = ReviewCount(1), r2 = ReviewCount(2), r3 = ReviewCount(3), r10 = ReviewCount(10);
+Check(r1 < 1000, "review intensity one preserves ordinary rotation");
+Check(r2 > r1 && r3 > r2 && r10 > r3, "higher review intensity monotonically increases missed-word frequency");
+Check(r10 > r2 + 500 && r10 < 2600, "high review intensity boosts review without hijacking nearly all draws");
+// Regression: 3 missed words on full dictionary must not ping-pong within a lesson or dominate next lessons.
+foreach (int intensity in new[] { 3, 5, 10 })
+{
+    var threeMistakeDeck = new VocabularyDeck(vocab, 101 + intensity, wrongWordWeight: intensity);
+    var initialThree = Enumerable.Range(0, 3).Select(_ => threeMistakeDeck.Next().word).ToArray();
+    foreach (var w in initialThree) threeMistakeDeck.RecordMistake(w);
+    var sameLessonDraws = Enumerable.Range(0, 20).Select(_ => threeMistakeDeck.Next().word).ToArray();
+    Check(sameLessonDraws.Distinct().Count() == 20 && !sameLessonDraws.Any(w => initialThree.Contains(w)),
+        "changing words within the same lesson must not cycle back through the same 3 mistakes");
+    threeMistakeDeck.StartLesson();
+    var nextLessonDraws = Enumerable.Range(0, 20).Select(_ => threeMistakeDeck.Next().word).ToArray();
+    Check(nextLessonDraws.Distinct().Count() == 20, "next lesson word changes never repeat or ping-pong");
+}
+// Cross-lesson default review rate with 3 mistakes on the full dictionary stays gentle and never cycles back immediately.
+var fullReviewDeck = new VocabularyDeck(vocab, 131, wrongWordWeight: 3);
+var threeErrors = vocab.Take(3).Select(w => w.word).ToHashSet();
+foreach (var w in threeErrors) fullReviewDeck.RecordMistake(w);
+int fullReviewHits = 0;
+for (int lessonIdx = 0; lessonIdx < 100; lessonIdx++)
+{
+    fullReviewDeck.StartLesson();
+    var seenLesson = new System.Collections.Generic.HashSet<string>();
+    for (int step = 0; step < 10; step++)
+    {
+        string w = fullReviewDeck.Next().word;
+        Check(seenLesson.Add(w), "full dictionary lesson never repeats any word");
+        if (threeErrors.Contains(w)) fullReviewHits++;
+    }
+}
+Check(fullReviewHits > 15 && fullReviewHits < 180, "default review rate with 3 mistakes is gentle across 1000 draws");
+// Cross-lesson minimum gap: even if StartLesson is called every draw, a mistake cannot bounce back within 3 draws.
+var gapDeck = new VocabularyDeck(vocab, 149, wrongWordWeight: 10);
+var gapErrors = vocab.Take(3).Select(w => w.word).ToArray();
+foreach (var w in gapErrors) gapDeck.RecordMistake(w);
+var lastSeenStep = new System.Collections.Generic.Dictionary<string, int>();
+for (int step = 0; step < 200; step++)
+{
+    gapDeck.StartLesson();
+    string w = gapDeck.Next().word;
+    if (lastSeenStep.TryGetValue(w, out int prevStep))
+        Check(step - prevStep >= 4, "cross-lesson review enforces a minimum gap before repeating a mistake");
+    lastSeenStep[w] = step;
+}
+// Mastery reduces mistake weight and removes mastered words from the review pool.
+var masteryDeck = new VocabularyDeck(vocab, 163, wrongWordWeight: 10);
+string mastered = vocab[0].word;
+masteryDeck.RecordMistake(mastered);
+masteryDeck.RecordMistake(mastered);
+masteryDeck.RecordMastery(mastered);
+masteryDeck.RecordMastery("nonexistent-word");
+int partialMasteryHits = 0;
+for (int lessonIdx = 0; lessonIdx < 60; lessonIdx++)
+{
+    masteryDeck.StartLesson();
+    for (int step = 0; step < 10; step++)
+        if (masteryDeck.Next().word == mastered) partialMasteryHits++;
+}
+Check(partialMasteryHits > 5, "partially mastered mistake still receives review");
+masteryDeck.RecordMastery(mastered);
+int clearedMasteryHits = 0;
+for (int lessonIdx = 0; lessonIdx < 100; lessonIdx++)
+{
+    masteryDeck.StartLesson();
+    for (int step = 0; step < 10; step++)
+        if (masteryDeck.Next().word == mastered) clearedMasteryHits++;
+}
+Check(clearedMasteryHits <= 2, "fully mastered mistake is removed from boosted review");
+// Changing wrongWordWeight mid-lesson keeps the current lesson deduplication intact.
+var liveWeightDeck = new VocabularyDeck(vocab, 179, wrongWordWeight: 3);
+var earlyWords = Enumerable.Range(0, 5).Select(_ => liveWeightDeck.Next().word).ToArray();
+foreach (var w in earlyWords) liveWeightDeck.RecordMistake(w);
+liveWeightDeck.SetWrongWordWeight(10);
+var afterWeightChange = Enumerable.Range(0, 15).Select(_ => liveWeightDeck.Next().word).ToArray();
+Check(afterWeightChange.Distinct().Count() == 15 && !afterWeightChange.Any(w => earlyWords.Contains(w)),
+    "updating review weight mid-lesson preserves current lesson deduplication");
+// Smallest legal 4-word deck exhausts and wraps cleanly without hanging or repeating immediately.
+var tinyDeck = new VocabularyDeck(sample.Take(4).ToArray(), 191, wrongWordWeight: 10);
+tinyDeck.RecordMistake(sample[0].word);
+string tinyLast = null;
+for (int step = 0; step < 50; step++)
+{
+    string w = tinyDeck.Next().word;
+    Check(w != tinyLast, "tiny deck never repeats immediately even when lesson wraps");
+    tinyLast = w;
+}
 var lesson = new LessonVocabulary();
 var lessonRandom = new Random(61);
 Check(lesson.Pick(lessonRandom) == null, "unwritten lesson has no questions");

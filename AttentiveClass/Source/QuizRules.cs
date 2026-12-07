@@ -8,6 +8,7 @@ namespace AttentiveClass
     public sealed class Vocabulary
     {
         public string word;
+        public string phonetic;
         public string meaning;
         public string level;
         public string pos;
@@ -55,9 +56,12 @@ namespace AttentiveClass
         private readonly Random random;
         private readonly Queue<int> deck = new Queue<int>();
         private int previous = -1;
+        private int drawCount;
         private readonly Dictionary<string, int> errors = new Dictionary<string, int>();
+        private readonly HashSet<int> lessonSeen = new HashSet<int>();
+        private readonly Dictionary<int, int> lastDrawnAt = new Dictionary<int, int>();
         private readonly Dictionary<(string pos, string level), Vocabulary[]> groups;
-        private readonly int wrongWeight;
+        private int wrongWeight;
         public int Count => words.Length;
 
         public VocabularyDeck(IEnumerable<Vocabulary> source, int? seed = null, string difficulty = "Mixed", int wrongWordWeight = 3)
@@ -67,39 +71,84 @@ namespace AttentiveClass
             if (words.Length < 4 || words.Select(w => w.meaning).Distinct().Count() < 4)
                 throw new ArgumentException("词库至少需要四个词汇和四种不同释义。");
             random = seed.HasValue ? new Random(seed.Value) : new Random();
-            wrongWeight = wrongWordWeight;
+            wrongWeight = Math.Max(1, wrongWordWeight);
             groups = words.GroupBy(w => (w.pos, w.level)).ToDictionary(g => g.Key, g => g.ToArray());
         }
 
         public Vocabulary Next()
         {
-            // Higher review settings increase the draw chance; missed words never repeat immediately.
-            if (wrongWeight > 1 && errors.Count > 0 && random.Next(wrongWeight) != 0)
+            if (lessonSeen.Count >= words.Length) lessonSeen.Clear();
+            int minReviewGap = Math.Min(words.Length - 1, 3);
+            // Review missed words moderately across lessons without repeating words already shown in the current lesson.
+            if (wrongWeight > 1 && errors.Count > 0)
             {
-                var review = words.Select((w, i) => (word: w, index: i)).Where(x => x.index != previous && errors.ContainsKey(x.word.word)).ToArray();
+                var review = words.Select((w, i) => (word: w, index: i))
+                    .Where(x => x.index != previous && !lessonSeen.Contains(x.index) && errors.ContainsKey(x.word.word) &&
+                        (!lastDrawnAt.TryGetValue(x.index, out int seenAt) || drawCount - seenAt >= minReviewGap))
+                    .ToArray();
                 int total = review.Sum(x => Weight(x.word.word));
-                if (total > 0)
+                if (total > 0 && random.NextDouble() < ReviewProbability(total))
                 {
                     int pick = random.Next(total);
-                    foreach (var item in review) if ((pick -= Weight(item.word.word)) < 0) { previous = item.index; return item.word; }
+                    foreach (var item in review)
+                        if ((pick -= Weight(item.word.word)) < 0) return Commit(item.index);
                 }
             }
-            if (deck.Count == 0 || (deck.Count == 1 && deck.Peek() == previous))
+            return Commit(DrawFromDeck());
+        }
+
+        private double ReviewProbability(int totalWeight)
+        {
+            if (wrongWeight <= 1 || totalWeight <= 0) return 0;
+            double levelCap = Math.Min(0.5, (wrongWeight - 1) / 18.0);
+            return levelCap * totalWeight / (totalWeight + 2.0);
+        }
+
+        private int DrawFromDeck()
+        {
+            int remaining = deck.Count;
+            while (remaining-- > 0)
             {
-                deck.Clear();
-                var indices = Enumerable.Range(0, words.Length).ToArray();
-                Shuffle(indices);
-                if (indices[0] == previous) { int t = indices[0]; indices[0] = indices[1]; indices[1] = t; }
-                foreach (int i in indices) deck.Enqueue(i);
+                int candidate = deck.Dequeue();
+                if (candidate != previous && !lessonSeen.Contains(candidate)) return candidate;
+                deck.Enqueue(candidate);
             }
-            if (deck.Count > 1 && deck.Peek() == previous) deck.Enqueue(deck.Dequeue());
-            previous = deck.Dequeue();
-            return words[previous];
+            deck.Clear();
+            var indices = Enumerable.Range(0, words.Length).Where(i => i != previous && !lessonSeen.Contains(i)).ToArray();
+            if (indices.Length == 0)
+            {
+                lessonSeen.Clear();
+                indices = Enumerable.Range(0, words.Length).Where(i => i != previous).ToArray();
+            }
+            Shuffle(indices);
+            foreach (int i in indices) deck.Enqueue(i);
+            return deck.Dequeue();
+        }
+
+        private Vocabulary Commit(int index)
+        {
+            previous = index;
+            drawCount++;
+            lastDrawnAt[index] = drawCount;
+            lessonSeen.Add(index);
+            return words[index];
         }
 
         private int Weight(string word) => Math.Min(errors[word], 5);
-        public void RecordMistake(string word) => errors[word] = errors.TryGetValue(word, out var count) ? count + 1 : 1;
-        public void ResetReview() => errors.Clear();
+        public void SetWrongWordWeight(int wrongWordWeight) => wrongWeight = Math.Max(1, wrongWordWeight);
+        public void StartLesson() => lessonSeen.Clear();
+        public void RecordMistake(string word)
+        {
+            if (string.IsNullOrEmpty(word)) return;
+            errors[word] = errors.TryGetValue(word, out var count) ? count + 1 : 1;
+        }
+        public void RecordMastery(string word)
+        {
+            if (string.IsNullOrEmpty(word) || !errors.TryGetValue(word, out var count)) return;
+            if (count <= 1) errors.Remove(word);
+            else errors[word] = count - 1;
+        }
+        public void ResetReview() { errors.Clear(); lessonSeen.Clear(); lastDrawnAt.Clear(); }
 
         public string[] Options(Vocabulary answer, out int correct, bool reverse = false)
         {

@@ -117,14 +117,12 @@ namespace AttentiveClass
             {
                 var next = proposed.Copy(); next.Validate();
                 bool contentChanged = next.contentMode != Settings.contentMode || next.difficulty != Settings.difficulty;
-                bool rebuildDeck = contentChanged || next.wrongWordWeight != Settings.wrongWordWeight;
-                var nextDeck = rebuildDeck ? CreateDeck(next) : deck;
-                if (rebuildDeck && !contentChanged)
-                    foreach (var mistake in mistakes.Snapshot()) for (int i = 0; i < mistake.count; i++) nextDeck.RecordMistake(mistake.word);
+                var nextDeck = contentChanged ? CreateDeck(next) : deck;
                 string path = Path.Combine(context.ConfigDirectory, "settings.json");
                 File.WriteAllText(path + ".tmp", Newtonsoft.Json.JsonConvert.SerializeObject(next, Newtonsoft.Json.Formatting.Indented));
                 if (File.Exists(path)) File.Replace(path + ".tmp", path, null); else File.Move(path + ".tmp", path);
                 Settings = localSettings = next; deck = nextDeck;
+                if (!contentChanged) deck.SetWrongWordWeight(next.wrongWordWeight);
                 if (contentChanged)
                 {
                     if (NetworkServer.active) ClassNetwork.Broadcast(new LessonEvent { kind = "contentReset" });
@@ -242,7 +240,7 @@ namespace AttentiveClass
             }
             if (classing && (!wasClassing || lessonFloor != floor) && NetworkServer.active)
             {
-                mistakes.Clear(); showReview = false;
+                mistakes.Clear(); showReview = false; deck.StartLesson();
                 ChangeWord(false);
             }
             if (classing && (!wasClassing || lessonFloor != floor) && !NetworkServer.active) nextSnapshot = 0;
@@ -409,7 +407,11 @@ namespace AttentiveClass
             rounds.Remove(quiz.Id);
             var student = Find(quiz.Student);
             bool cancelled = student == null || !student.isActived || !student.IsStudent || student.IsDead;
-            if (!cancelled && !passed && !quiz.IsNpc) { mistakes.Record(quiz.Word, quiz.Meaning); deck.RecordMistake(quiz.Word); }
+            if (!cancelled && !quiz.IsNpc)
+            {
+                if (passed) deck.RecordMastery(quiz.Word);
+                else { mistakes.Record(quiz.Word, quiz.Meaning); deck.RecordMistake(quiz.Word); }
+            }
             ClassNetwork.Broadcast(new LessonEvent { kind = "result", quiz = QuizView.From(quiz), passed = passed,
                 cancelled = cancelled, mistakes = mistakes.Snapshot(), answer = quiz.Word + " — " + quiz.Meaning,
                 text = cancelled ? "本次提问已结束" : passed ? "回答正确！" : "回答错误！" });
@@ -527,6 +529,7 @@ namespace AttentiveClass
         {
             // Keep session history so delayed writing from the previous subject cannot qualify.
             writing.ChangeWord(); readyTeachers.Clear(); lessonWords.Clear(); learnedCount = 0;
+            deck?.StartLesson();
             CurrentWord = null; mistakes.Clear(); reviewEntries = Array.Empty<MistakeEntry>(); showReview = false;
             ClearBlackboards(); BoardVisual.Reset();
         }
@@ -536,6 +539,7 @@ namespace AttentiveClass
             rounds.Clear(); VisibleQuizzes.Clear(); Cooldowns.Clear(); pendingPunishments.Clear(); snapshotTimes.Clear();
             writing.Reset(); readyTeachers.Clear();
             lessonWords.Clear(); learnedCount = 0;
+            deck?.StartLesson();
             CurrentWord = null; nextWordAllowed = 0; nextSnapshot = 0;
             SelectedChoice = -1; SubmittedQuiz = -1; ClearToast();
             QuizUi?.Close(); BoardVisual.Reset();

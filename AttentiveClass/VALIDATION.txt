@@ -1,11 +1,15 @@
-认真听讲！1.4.3　验证记录
-2026-11-27 · Worst Class Ever 1.2.2，Steam 构建 26965300
+认真听讲！1.4.4　验证记录
+2026-12-07 · Worst Class Ever 1.2.2，Steam 构建 26965300
 
-独立规则测试通过 63,485 项断言，覆盖 5,741 个英语词汇和 2,082 组古诗词。
-
-V1.2.2 实机端到端验证（与「又是类魂？」1.3.4 同载，23 项检查全部通过，日志 0 异常）：
-- 模组正常加载且不再触发旧版提示（ModGameVersion.Current = 1.2.2）。
-- Harmony 补丁成功挂载至 BlackBoardComponent.OnUpdate 与 BlackboardConfig.ShowWriting；持续写板书回体力已同步接入新版 LevelBalanceConfig.GetBlackboardRecoveryRateMultiplier 倍率。
-- 实测 F4 课堂设置弹窗打开正常、开课抽词正常、11 楼大扫除 cleaningWriting 关卡板书覆盖正常。
+独立规则与回归测试通过 72,329 项断言，覆盖 5,741 个带标准 IPA 音标的英语词汇、2,082 组古诗词以及错题复习抽词修复：
+- 全部 5,741 条英语词汇均包含清洗后的标准国际音标（无西里尔误字符、无 OCR 错符，字符集经校验 100% 由 Windows Segoe UI / Arial / Calibri 覆盖）；黑板板书英语模式按单词/音标/释义三行排版，点名弹窗不显示音标，古诗词保持原两行排版。
+- 仅存在 3 个错题时，默认 3 级及 5/10 级在同一节课内连续换词 20 次无重复、不循环回切。
+- 跨课复习遵守温和概率与最小间隔（至少间隔 3 次换词），等级 1—10 单调递增且不霸占新词抽取。
+- 真人学生答对错题后减权并在归零时移出复习池；课中修改错题复习频率保留本节去重状态；4 词最小词库绕回不卡死。
+- V1.2.2 实机端到端验证（30 项检查全部通过，日志 0 异常）：
+  - 模组 `1.4.4` 正常加载且不再触发旧版提示（`ModGameVersion.Current = 1.2.2`），`BlackBoardComponent.OnUpdate` 与 `BlackboardConfig.ShowWriting` 补丁均正常挂载。
+  - 实机渲染黑板并导出截图核验 `abandon`（`/əˈbændən/`）、`simultaneously`（`/ˌsiməlˈteiniəsli/`）、`conversely`（`/ˈkɔnvɜːsli/`）、`theatre`（`/ˈθiətə/`）四词：`Segoe UI` 字体 0 缺字、三行对齐清晰无裁切；古诗词「床前明月光 / 疑是地上霜」保持原两行排版且隐藏音标行。
+  - 实机记录 3 个错题后同课连续 `ChangeWord` 15 次与跨课连续 `ChangeWord` 15 次均 0 重复、不回切错题。
+  - 实机打开 `NativeQuizUi` 点名弹窗，核验只显示单词与选项、不显示音标。
 
 历史三客户端联机验证记录（1.4.2）涵盖坐姿/站姿/趴下/眩晕/床铺/被抓状态下答错上柱、队友原版救人提示与落地移动。跨电脑 Steam 房间及高延迟未实测。
