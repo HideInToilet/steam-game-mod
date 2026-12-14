@@ -1,8 +1,8 @@
 # 又是类魂？—— 弹反！
 
-**版本 1.3.4 · Worst Class Ever 1.2.2**
+**版本 1.3.5 · Worst Class Ever 1.3.0（构建 27248509）**
 
-[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156) · [下载本地安装包](Downloads/SoulsAgain-1.3.4.zip) · [完整玩法说明](README.txt) · [验证范围](VALIDATION.txt)
+[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3840971156) · [下载本地安装包](Downloads/SoulsAgain-1.3.5.zip) · [完整玩法说明](README.txt) · [验证范围](VALIDATION.txt)
 
 老师的粉笔飞过来了，你还在躲？试试看准时机，一个右键格挡。
 
@@ -14,7 +14,7 @@
 - 招架期间默认移动速度为正常的 60%，松手和成功格挡都有收招代价。
 - 招架失败会受到原版眩晕，起身后以正常速度的 65% 移动一秒。没有招架时被击晕，不追加这段减速。
 - 可以格挡粉笔、挥击、剑气、板擦，以及老师发射的电击弹。香蕉皮、抓捕、惩罚柱不属于格挡范围。
-- 弹反生效时，学生右键优先用于招架，会替代原版右键的道具副操作。
+- 在美术课座位上能翻画纸时，右键只翻页，不会招架或消耗招架体力。离座后右键照常招架。其他情况下，招架仍会替代道具的右键副操作。
 
 ## 把攻击弹回去
 
@@ -34,7 +34,7 @@
 
 ## 构建与测试
 
-需要 .NET SDK 8 和游戏 1.1.0。游戏程序集、学生网格和预制体均从使用者自己的游戏安装读取，安装包不含本体程序集、学生网格或预制体。
+需要 .NET SDK 8 和游戏 1.3.0。游戏程序集、学生网格和预制体均从使用者自己的游戏安装读取，安装包不含本体程序集、学生网格或预制体。
 
 从仓库根目录运行，将 `ManagedDir` 改为自己的游戏程序集路径：
 
@@ -45,15 +45,15 @@ dotnet run --project SoulsAgain/Source/Tests/RulesTests.csproj -c Release
 
 构建产物位于 `Source/bin/Release/netstandard2.1/SoulsAgain.dll`。退出游戏后，将 DLL 与 `Package` 中的清单、音效及许可证一起安装到 `Mods/SoulsAgain`。
 
-独立规则测试通过 10,096 项检查。另在游戏内验证了 Esc 暂停菜单原版样式按钮、个人快捷键切换与关闭、公开房/私人房规则、招架体力条，以及三客户端下的附近共享/仅自己/无音效。跨两台电脑的完整对局、高延迟和第三方学生模型兼容性仍需实测。详见 [VALIDATION.txt](VALIDATION.txt)。
+独立规则测试通过 10,096 项检查。在 1.3.0 本地私人房验证了画板翻页、粉笔弹反、近战格挡和 Esc 菜单设置。跨两台电脑的完整对局、高延迟和第三方学生模型兼容性仍需实测。详见 [VALIDATION.txt](VALIDATION.txt)。
 
 ## 文件结构
 
 | 目录 | 内容 |
 | --- | --- |
 | `Source` | C# 源码、项目文件及独立规则测试 |
-| `Package` | 1.3.4 DLL、清单、音效和许可证 |
-| `Downloads` | 可直接安装的 1.3.4 压缩包 |
+| `Package` | 1.3.5 DLL、清单、音效和许可证 |
+| `Downloads` | 可直接安装的 1.3.5 压缩包 |
 | `Workshop` | 已发布的文案、封面、条目 ID 和发布元数据 |
 | `docs` | 原版手势轮盘及招架动作预览 |
 

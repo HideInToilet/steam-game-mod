@@ -130,7 +130,27 @@ namespace AttentiveClass
         }
     }
 
-    [HarmonyPatch(typeof(UIQuestionView), nameof(UIQuestionView.OnClickSubmit))]
+    // The native answer prefab already has a Button. During quiz creation, let
+    // that button own selection and restore the label flag for pooled windows.
+    [HarmonyPatch(typeof(UILableCtrl), "Initialize")]
+    internal static class AnswerButtonPatch
+    {
+        static void Prefix(UILableCtrl __instance, out bool __state)
+        {
+            __state = __instance is UIAnswerItem && __instance.m_CanSelect &&
+                ClassroomMod.Instance?.QuizUi?.IsOpening == true &&
+                __instance.GetComponent<UnityEngine.UI.Button>() != null;
+            if (__state) __instance.m_CanSelect = false;
+        }
+
+        static void Finalizer(UILableCtrl __instance, bool __state)
+        {
+            if (__state) __instance.m_CanSelect = true;
+        }
+    }
+
+    // Both Back and Submit call FinishQuestion, which sends a native answer.
+    [HarmonyPatch(typeof(UIQuestionView), "FinishQuestion")]
     internal static class AnswerSubmitPatch
     {
         static bool Prefix(UIQuestionView __instance) => ClassroomMod.Instance?.QuizUi?.Owns(__instance) != true;

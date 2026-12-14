@@ -139,6 +139,17 @@ namespace SoulsAgain {
    try{var next=received?.Copy()??throw new ArgumentException("房主设置为空");next.Validate();if(!next.staminaEnabled||next.staminaMaximum!=Settings.staminaMaximum)stamina.Clear();Settings=next;settingsFrom=NetworkClient.connection;SettingsUi?.RefreshFromHost();}
    catch(Exception e){Debug.LogWarning("[SoulsAgain] 忽略无效房主设置："+e.Message);}
   }
+  // The game routes a seated page turn before item input, even outside drawing mode.
+  static readonly Func<TableConfig,DoodleBoardComponent> drawingBoard =
+   (Func<TableConfig,DoodleBoardComponent>)AccessTools.PropertyGetter(typeof(TableConfig),"DrawingBoard")?.CreateDelegate(typeof(Func<TableConfig,DoodleBoardComponent>));
+  static readonly Func<DoodleBoardComponent,Unit,bool> canInteract =
+   (Func<DoodleBoardComponent,Unit,bool>)AccessTools.Method(typeof(DoodleBoardComponent),"CanInteract",new[]{typeof(Unit)})?.CreateDelegate(typeof(Func<DoodleBoardComponent,Unit,bool>));
+  internal static bool CanTurnPage(Unit student) {
+   if(!student.IsSitting)return false;
+   var table=student.currentSitUnit?.GetComponent<ChairComponent>()?.config;
+   var board=table==null?null:drawingBoard?.Invoke(table);
+   return board!=null && canInteract?.Invoke(board,student)==true;
+  }
   void Update() {
    bool connected=NetworkClient.isConnected || NetworkServer.active;
    if((wasConnected&&!connected)||wasServer!=NetworkServer.active){ResetSession();}
@@ -152,7 +163,7 @@ namespace SoulsAgain {
    if(local==null)return;
    if(lastLocal!=local.UID){pressed=false;inputSequence=0;lastLocal=local.UID;}
    bool can=Enabled&&!GestureMenu.IsChoosing&&SettingsUi?.IsOpen!=true&&Eligible(local)&&Cursor.lockState==CursorLockMode.Locked&&MonoSingletonT<InputManager>.Instance.CanUseItemInput;
-   if(can && UnityEngine.Input.GetMouseButtonDown(1) && !pressed){pressed=true;SendInput(true);}
+   if(can && UnityEngine.Input.GetMouseButtonDown(1) && !pressed && !CanTurnPage(local)){pressed=true;SendInput(true);}
    if(pressed && (!can || !UnityEngine.Input.GetMouseButton(1))){pressed=false;SendInput(false);}
    if(pressed&&Now>=nextHeartbeat){nextHeartbeat=Now+.5;SendInput(true);}
    if(NetworkServer.active) {

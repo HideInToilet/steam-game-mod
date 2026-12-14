@@ -14,6 +14,7 @@ namespace AttentiveClass
         private readonly ClassroomMod mod;
         private UIQuestionView view;
         private bool opening;
+        internal bool IsOpening => opening;
         private int generation;
         private int quizId = -1;
         private GameObject panel, originalSelection;

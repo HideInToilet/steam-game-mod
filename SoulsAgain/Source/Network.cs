@@ -31,7 +31,7 @@ namespace SoulsAgain {
   }
  }
  public static class ParryNetwork {
-  public const string Version="1.3.4", LobbyKey="soulsagain.parry";
+  public const string Version="1.3.5", LobbyKey="soulsagain.parry";
   public static void Initialize() {
    Writer<ParrySettingsMessage>.write=(w,m)=>{var s=m.settings;w.WriteDouble(s.perfectWindow);w.WriteDouble(s.rearmSeconds);w.WriteFloat(s.guardSpeedMultiplier);w.WriteFloat(s.failedSpeedMultiplier);w.WriteDouble(s.failedSlowSeconds);w.WriteDouble(s.releaseRecoverySeconds);w.WriteDouble(s.perfectRecoverySeconds);w.WriteFloat(s.teacherStunSeconds);w.WriteBool(s.reflectAttacks);w.WriteBool(s.staminaEnabled);w.WriteInt(s.staminaMaximum);};
    Reader<ParrySettingsMessage>.read=r=>new ParrySettingsMessage{settings=new ParrySettings{perfectWindow=r.ReadDouble(),rearmSeconds=r.ReadDouble(),guardSpeedMultiplier=r.ReadFloat(),failedSpeedMultiplier=r.ReadFloat(),failedSlowSeconds=r.ReadDouble(),releaseRecoverySeconds=r.ReadDouble(),perfectRecoverySeconds=r.ReadDouble(),teacherStunSeconds=r.ReadFloat(),reflectAttacks=r.ReadBool(),staminaEnabled=r.ReadBool(),staminaMaximum=r.ReadInt()}};

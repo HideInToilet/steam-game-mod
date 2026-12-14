@@ -1,6 +1,6 @@
-AttentiveClass 1.4.0 source
+AttentiveClass 1.4.5 source
 
-Build prerequisites: .NET SDK 8 and an installed copy of Worst Class Ever 1.0.2.
+Build prerequisites: .NET SDK 8 and an installed copy of Worst Class Ever 1.3.0.
 The project references the game's Managed assemblies without redistributing them.
 
 Build from this directory:
